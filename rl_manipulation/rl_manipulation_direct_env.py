@@ -801,6 +801,30 @@ class RLManipulationDirect(DirectRLEnv):
         # )
         action_pose = self.exp_dist(actions, so3=False)
 
+        '''
+        # rho: (n_envs, 3), traslación en unidades físicas.
+        # phi: (n_envs, 3), vector de rotación en radianes.
+        # V:   (n_envs, 3, 3), matriz V(phi) del exponencial SE3.
+
+        translation = torch.matmul(V, rho.unsqueeze(-1)).squeeze(-1)
+
+        
+
+
+        translation_se3 = torch.matmul(V, rho.unsqueeze(-1)).squeeze(-1)
+
+        translation = (
+            rho
+            + coupling_lambda * (translation_se3 - rho)
+        )
+
+
+
+
+
+        coupling_values = [0.0, 0.25, 0.5, 0.75, 1.0]
+        '''
+
         action_pose.view(-1,4,4)[:, :3, 3] /= 2.5
         
         pose_lab = self.convert_to_Lab(self.pose_group_r)
