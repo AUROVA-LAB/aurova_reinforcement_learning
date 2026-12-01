@@ -782,55 +782,55 @@ class RLManipulationDirect(DirectRLEnv):
         # action_pose_lab = self.convert_to_Lab(action_pose)
 
         # COMENTADO 3
-        # actions += self.identity
-        # action_pose = self.exp(actions)
-        # action_pose = self.normalize(action_pose)
-        # action_pose = self.mul_operator(self.pose_group_r, action_pose)
-        # action_pose = self.normalize(action_pose)
-        # action_pose_lab = self.convert_to_Lab(action_pose)
+        actions += self.identity
+        action_pose = self.exp(actions)
+        action_pose = self.normalize(action_pose)
+        action_pose = self.mul_operator(self.pose_group_r, action_pose)
+        action_pose = self.normalize(action_pose)
+        action_pose_lab = self.convert_to_Lab(action_pose)
 
 
         # COMENTADO 4
-        self.saved_actions.append(actions)
+        # self.saved_actions.append(actions)
 
-        # rho_eval = self.compensate_translation(
-        #     actions[:, 3:],
-        #     actions[:, :3],
-        #     trained_decoder="SE3",
-        #     eval_decoder="T+SO3",
+        # # rho_eval = self.compensate_translation(
+        # #     actions[:, 3:],
+        # #     actions[:, :3],
+        # #     trained_decoder="SE3",
+        # #     eval_decoder="T+SO3",
+        # # )
+        # action_pose = self.exp_dist(actions, so3=False)
+
+        # '''
+        # # rho: (n_envs, 3), traslación en unidades físicas.
+        # # phi: (n_envs, 3), vector de rotación en radianes.
+        # # V:   (n_envs, 3, 3), matriz V(phi) del exponencial SE3.
+
+        # translation = torch.matmul(V, rho.unsqueeze(-1)).squeeze(-1)
+
+        
+
+
+        # translation_se3 = torch.matmul(V, rho.unsqueeze(-1)).squeeze(-1)
+
+        # translation = (
+        #     rho
+        #     + coupling_lambda * (translation_se3 - rho)
         # )
-        action_pose = self.exp_dist(actions, so3=False)
 
-        '''
-        # rho: (n_envs, 3), traslación en unidades físicas.
-        # phi: (n_envs, 3), vector de rotación en radianes.
-        # V:   (n_envs, 3, 3), matriz V(phi) del exponencial SE3.
 
-        translation = torch.matmul(V, rho.unsqueeze(-1)).squeeze(-1)
 
+
+
+        # coupling_values = [0.0, 0.25, 0.5, 0.75, 1.0]
+        # '''
+
+        # action_pose.view(-1,4,4)[:, :3, 3] /= 2.5
         
-
-
-        translation_se3 = torch.matmul(V, rho.unsqueeze(-1)).squeeze(-1)
-
-        translation = (
-            rho
-            + coupling_lambda * (translation_se3 - rho)
-        )
-
-
-
-
-
-        coupling_values = [0.0, 0.25, 0.5, 0.75, 1.0]
-        '''
-
-        action_pose.view(-1,4,4)[:, :3, 3] /= 2.5
-        
-        pose_lab = self.convert_to_Lab(self.pose_group_r)
-        action_pose = self.mul_operator_dist(self.to_group_dist(t = pose_lab[:, :3], r = pose_lab[:, 3:]), action_pose)
-        action_pose = self.normalize_dist(action_pose)
-        action_pose_lab = self.convert_to_Lab_dist(action_pose)
+        # pose_lab = self.convert_to_Lab(self.pose_group_r)
+        # action_pose = self.mul_operator_dist(self.to_group_dist(t = pose_lab[:, :3], r = pose_lab[:, 3:]), action_pose)
+        # action_pose = self.normalize_dist(action_pose)
+        # action_pose_lab = self.convert_to_Lab_dist(action_pose)
         
 
         # Set the command for the IKDifferentialController
@@ -1018,17 +1018,17 @@ class RLManipulationDirect(DirectRLEnv):
 
                 
         # obs = copy.deepcopy(torch.cat((self.robot_rot_ee_pose_r_lie, self.target_pose_r_lie), dim = -1))
-        obs[:, :3] /= 0.43       # TQ norel 0.851 # DQ+ norel # 1.0   # T+so3 norel: 3.2  # MAT norel: 3.127 # DQ norel: 2.42  # T+Q: 0.43 # DQ: 1.0 , T+SO3: 1.57 MATNEW: 1.64 # DQ+: 0.74
-        obs[:, 3:7] /= 1.0      # TQ norel 1.0   # DQ+ norel # 0.364 # T+so3 norel: 0.83 # MAT norel: 1.317 # DQ norel: 1.47  # T+Q: 1.0  # DQ:  1.0, T+SO3: 0.4 MATNEW: 0.43 # DQ+: 0.24
+        obs[:, :4] /= 1.0      # TQ norel 0.851 # DQ+ norel # 1.0   # T+so3 norel: 3.2  # MAT norel: 3.127 # DQ norel: 2.42  # T+Q: 0.43 # DQ: 1.0 , T+SO3: 1.57 MATNEW: 1.64 # DQ+: 0.74
+        obs[:, 4:] /= 1.0      # TQ norel 1.0   # DQ+ norel # 0.364 # T+so3 norel: 0.83 # MAT norel: 1.317 # DQ norel: 1.47  # T+Q: 1.0  # DQ:  1.0, T+SO3: 0.4 MATNEW: 0.43 # DQ+: 0.24
 
         # obs[:, 7:10] /= 0.7      # TQ norel: 0.7  # MAT norel:3.127  # T+so3: 3.1  # DQ: 1.0
         # obs[:, 10:]  /= 1.0    # TQ norel: 1.0  # MAT norel:1.167  # T+so3: 0.7  # DQ: 0.43
 
-        # self.max_obs_rot = max(self.max_obs_rot, obs[:, 7:3+7].max().item())
-        # self.max_obs_pos = max(self.max_obs_pos, obs[:, 7+3:7+7].max().item())
+        # self.max_obs_rot = max(self.max_obs_rot, obs[:, :4].max().item())
+        # self.max_obs_pos = max(self.max_obs_pos, obs[:, 4:].max().item())
 
-        # self.min_obs_rot = min(self.min_obs_rot, obs[:, 7:3+7].min().item())
-        # self.min_obs_pos = min(self.min_obs_pos, obs[:, 7+3:7+7].min().item())
+        # self.min_obs_rot = min(self.min_obs_rot, obs[:, :4].min().item())
+        # self.min_obs_pos = min(self.min_obs_pos, obs[:, 4:].min().item())
 
         # print("MAX ROT: ", self.max_obs_rot)
         # print("MAX POS: ", self.max_obs_pos)
