@@ -210,12 +210,13 @@ def main(env_cfg: ManagerBasedRLEnvCfg | DirectRLEnvCfg | DirectMARLEnvCfg, agen
         )
 
     # create agent from stable baselines
-    policy_dict = {"activation_fn": torch.nn.Tanh, "net_arch": [64, 128, 256], "squash_output": True, "share_features_extractor": True, }
+    policy_dict = {"activation_fn": torch.nn.Tanh, "net_arch": [32, 64, 32], "squash_output": True, "share_features_extractor": True, }
 
 
     agent = PPO(CustomActorCriticPolicy, env, verbose=1, tensorboard_log=log_dir, seed = 14, n_steps = 16, batch_size = 4096, gae_lambda = 0.95, gamma = 0.99, n_epochs = 20, ent_coef = 0.01, learning_rate = 1e-04, clip_range = 0.2, use_sde = True, policy_kwargs = policy_dict, vf_coef = 1.0, max_grad_norm = 1.0, device = 'cuda')
     if args_cli.checkpoint is not None:
         agent = agent.load(args_cli.checkpoint, env, print_system_info=True)
+    
 
     # callbacks for agent
     checkpoint_callback = CheckpointCallback(save_freq=5000, save_path=log_dir, name_prefix="model", verbose=2)
