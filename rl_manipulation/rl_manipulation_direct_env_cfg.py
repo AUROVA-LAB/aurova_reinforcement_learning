@@ -29,8 +29,8 @@ class RLManipulationDirectCfg(DirectRLEnvCfg):
     
     # ---- Env variables ----
     decimation = 1              # Number of control action updates @ sim dt per policy dt.
-    episode_length_s = 3.0      # Length of the episode in seconds
-    max_steps = 130             # Maximum steps in an episode
+    episode_length_s = 3.0*3      # Length of the episode in seconds
+    max_steps = 130*3             # Maximum steps in an episode
    
     # --- Mapping configuration ---
     DQ = 0
