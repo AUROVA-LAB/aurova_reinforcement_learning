@@ -793,39 +793,7 @@ class RLManipulationDirect(DirectRLEnv):
         # COMENTADO 4
         # self.saved_actions.append(actions)
 
-        # # rho_eval = self.compensate_translation(
-        # #     actions[:, 3:],
-        # #     actions[:, :3],
-        # #     trained_decoder="SE3",
-        # #     eval_decoder="T+SO3",
-        # # )
-        # action_pose = self.exp_dist(actions, so3=False)
-
-        # '''
-        # # rho: (n_envs, 3), traslación en unidades físicas.
-        # # phi: (n_envs, 3), vector de rotación en radianes.
-        # # V:   (n_envs, 3, 3), matriz V(phi) del exponencial SE3.
-
-        # translation = torch.matmul(V, rho.unsqueeze(-1)).squeeze(-1)
-
-        
-
-
-        # translation_se3 = torch.matmul(V, rho.unsqueeze(-1)).squeeze(-1)
-
-        # translation = (
-        #     rho
-        #     + coupling_lambda * (translation_se3 - rho)
-        # )
-
-
-
-
-
-        # coupling_values = [0.0, 0.25, 0.5, 0.75, 1.0]
-        # '''
-
-        # action_pose.view(-1,4,4)[:, :3, 3] /= 2.5
+        # # action_pose.view(-1,4,4)[:, :3, 3] /= 2.5
         
         # pose_lab = self.convert_to_Lab(self.pose_group_r)
         # action_pose = self.mul_operator_dist(self.to_group_dist(t = pose_lab[:, :3], r = pose_lab[:, 3:]), action_pose)
@@ -981,7 +949,7 @@ class RLManipulationDirect(DirectRLEnv):
         # Transform to the Lie algebra
         self.robot_rot_ee_pose_r_lie = self.log(self.pose_group_r)
         diff = self.diff_operator_dist(target_group_se3, pose_group_se3)
-        self.robot_rot_ee_pose_r_lie_rel = self.log_dist(diff, so3 = True)
+        self.robot_rot_ee_pose_r_lie_rel = self.log_dist(diff, so3 = False)
 
 
         diff = self.diff_operator(self.target_pose_r_group, self.pose_group_r)
@@ -1018,8 +986,8 @@ class RLManipulationDirect(DirectRLEnv):
 
                 
         # obs = copy.deepcopy(torch.cat((self.robot_rot_ee_pose_r_lie, self.target_pose_r_lie), dim = -1))
-        obs[:, :4] /= 1.0      # TQ norel 0.851 # DQ+ norel # 1.0   # T+so3 norel: 3.2  # MAT norel: 3.127 # DQ norel: 2.42  # T+Q: 0.43 # DQ: 1.0 , T+SO3: 1.57 MATNEW: 1.64 # DQ+: 0.74
-        obs[:, 4:] /= 1.0      # TQ norel 1.0   # DQ+ norel # 0.364 # T+so3 norel: 0.83 # MAT norel: 1.317 # DQ norel: 1.47  # T+Q: 1.0  # DQ:  1.0, T+SO3: 0.4 MATNEW: 0.43 # DQ+: 0.24
+        obs[:, :3] /= 1.0      # TQ norel 0.851 # DQ+ norel # 1.0   # T+so3 norel: 3.2  # MAT norel: 3.127 # DQ norel: 2.42  # T+Q: 0.43 # DQ: 1.0 , T+SO3: 1.57 MATNEW: 1.64 # DQ+: 0.74
+        obs[:, 3:] /= 1.0      # TQ norel 1.0   # DQ+ norel # 0.364 # T+so3 norel: 0.83 # MAT norel: 1.317 # DQ norel: 1.47  # T+Q: 1.0  # DQ:  1.0, T+SO3: 0.4 MATNEW: 0.43 # DQ+: 0.24
 
         # obs[:, 7:10] /= 0.7      # TQ norel: 0.7  # MAT norel:3.127  # T+so3: 3.1  # DQ: 1.0
         # obs[:, 10:]  /= 1.0    # TQ norel: 1.0  # MAT norel:1.167  # T+so3: 0.7  # DQ: 0.43
@@ -1162,9 +1130,9 @@ class RLManipulationDirect(DirectRLEnv):
                 my_res_dict["step_reach"] = self.step_at_reached
 
                 name = self.cfg.mapping_names[self.cfg.representation]
-                name = self.cfg.mapping_names[self.cfg.representation+1]
+                # name = self.cfg.mapping_names[self.cfg.representation+1]
 
-                path = "/workspace/isaaclab/source/isaaclab_tasks/isaaclab_tasks/manager_based/aurova_reinforcement_learning/rl_manipulation/exp9/" + name
+                path = "/workspace/isaaclab/source/isaaclab_tasks/isaaclab_tasks/manager_based/aurova_reinforcement_learning/rl_manipulation/exp10/" + name
 
                 print("--- Episode: ", self.episode_count)
  
