@@ -25,7 +25,7 @@ from eval_exp import (
 
 DEFAULT_ROOT = (
     "/workspace/isaaclab/source/isaaclab_tasks/isaaclab_tasks/"
-    "manager_based/aurova_reinforcement_learning/rl_manipulation/exp7"
+    "manager_based/aurova_reinforcement_learning/rl_manipulation/exp11"
 )
 
 

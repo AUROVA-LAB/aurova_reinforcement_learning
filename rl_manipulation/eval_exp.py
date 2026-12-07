@@ -259,21 +259,21 @@ def evaluate_episode(sample, n_experiment, plot_data=None, dt=0.01,
 
 
     actions = None
-    if int(n_experiment) >= 3:
-        actions = sample_rows(sample["saved_actions"], 6)[:stop]
-        if action_order == "rho_phi":
-            actions = np.concatenate((actions[:, 3:], actions[:, :3]), axis=1)
-        elif action_order != "phi_rho":
-            raise ValueError("action_order debe ser phi_rho o rho_phi")
-        c_metrics = coupling_metrics(actions)
+    # if int(n_experiment) >= 3:
+        # actions = sample_rows(sample["saved_actions"], 6)[:stop]
+        # if action_order == "rho_phi":
+        #     actions = np.concatenate((actions[:, 3:], actions[:, :3]), axis=1)
+        # elif action_order != "phi_rho":
+        #     raise ValueError("action_order debe ser phi_rho o rho_phi")
+        # c_metrics = coupling_metrics(actions)
 
-        results["coupling_mean_mm"] = c_metrics["coupling_mean_mm"]
-        results["coupling_p95_mm"] = c_metrics["coupling_p95_mm"]
-        results["coupling_relative"] = c_metrics["coupling_relative"]
-        results["rotation_per_action_mean_deg"] = c_metrics["rotation_per_action_mean_deg"]
-        results["rotation_per_action_p95_deg"] = c_metrics["rotation_per_action_p95_deg"]
-        results["combined_actions_fraction"] = c_metrics["combined_actions_fraction"]
-        results["axis_angle_mean_deg"] = c_metrics["axis_angle_mean_deg"]
+        # results["coupling_mean_mm"] = c_metrics["coupling_mean_mm"]
+        # results["coupling_p95_mm"] = c_metrics["coupling_p95_mm"]
+        # results["coupling_relative"] = c_metrics["coupling_relative"]
+        # results["rotation_per_action_mean_deg"] = c_metrics["rotation_per_action_mean_deg"]
+        # results["rotation_per_action_p95_deg"] = c_metrics["rotation_per_action_p95_deg"]
+        # results["combined_actions_fraction"] = c_metrics["combined_actions_fraction"]
+        # results["axis_angle_mean_deg"] = c_metrics["axis_angle_mean_deg"]
     if plot_data is not None:
         plot_data.append({
             "ep": ep, "er": er, "trajectory": trajectory[:stop],
@@ -454,8 +454,8 @@ def make_plots(episode_results, plot_data, exp_path, dt, label):
 
 def main():
     # Configuración e inicialización: se ejecutan una sola vez.
-    n_experiment = "7"
-    representation = "SE3"
+    n_experiment = "10"
+    representation = "DQ_short"
     dt = 0.01
     action_order = "phi_rho"  # O "rho_phi"; acciones ya escaladas a radianes/metros.
     exp_path = (
