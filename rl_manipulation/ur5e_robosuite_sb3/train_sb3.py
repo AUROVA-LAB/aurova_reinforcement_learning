@@ -114,7 +114,7 @@ def train(args):
         model = PPO('MlpPolicy', train_env, seed=args.seed, n_steps=args.n_steps,
                     batch_size=args.batch_size, n_epochs=10, learning_rate=1e-4,
                     gamma=.99, gae_lambda=.95, clip_range=.2, ent_coef=.01,
-                    vf_coef=1., max_grad_norm=1., policy_kwargs=dict(net_arch=[256, 256]),
+                    vf_coef=1., max_grad_norm=1., policy_kwargs=dict(net_arch=[64, 128, 256]),
                     device=args.device, verbose=1)
         model.set_logger(
             configure(
