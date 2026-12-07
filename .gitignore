@@ -11,3 +11,5 @@ wandb/
 *.pdf
 *.png
 *.csv
+exp*/
+*.json
