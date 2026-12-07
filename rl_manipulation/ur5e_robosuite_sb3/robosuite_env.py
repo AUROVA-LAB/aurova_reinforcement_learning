@@ -234,24 +234,24 @@ class UR5eTask(gym.Env):
         truncated = self.steps >= self.config.horizon and not terminated
         self.needs_reset = terminated or truncated
 
-        if isinstance(self.raw, Lift):
-            potential, grasp, height = self._lift_potential()
+        # if isinstance(self.raw, Lift):
+        #     potential, grasp, height = self._lift_potential()
 
-            gamma = 0.99
-            next_potential = 0.0 if terminated else potential
+        #     gamma = 0.99
+        #     next_potential = 0.0 if terminated else potential
 
-            progress_reward = (
-                gamma * next_potential
-                - self._previous_lift_potential
-            )
+        #     progress_reward = (
+        #         gamma * next_potential
+        #         - self._previous_lift_potential
+        #     )
 
-            reward = (
-                progress_reward
-                - 0.01
-                + 5.0 * float(success)
-            )
+        #     reward = (
+        #         progress_reward
+        #         - 0.01
+        #         + 5.0 * float(success)
+        #     )
 
-            self._previous_lift_potential = potential
+        #     self._previous_lift_potential = potential
 
 
         if self.config.task == "Lift":
