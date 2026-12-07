@@ -135,43 +135,45 @@ class UR5eTask(gym.Env):
         self.needs_reset = True
 
 
+    
     def _lift_potential(self):
         env = self.raw
-        gripper = env.robots[0].gripper["right"]
+        robot = env.robots[0]
+        gripper = robot.gripper["right"]
 
         cube_pos = env.sim.data.body_xpos[env.cube_body_id]
-        tcp_pos = env.sim.data.site_xpos[
-            env.robots[0].eef_site_id["right"]
-        ]
+        tcp_pos = env.sim.data.site_xpos[robot.eef_site_id["right"]]
+        distance = float(np.linalg.norm(tcp_pos - cube_pos))
 
-        # Cercanía al objeto.
-        distance = np.linalg.norm(tcp_pos - cube_pos)
-        reach = 1.0 - np.tanh(10.0 * distance)
+        # Initial values: tune using TCP-to-cube distances in a demonstrated grasp.
+        near_distance = 0.04  # m: reaching term saturates within 4 cm.
+        far_distance = 0.08   # m: lift shaping switches off beyond 8 cm.
+        lift_target = 0.10    # m: avoids a lift plateau at only 2 cm.
 
-        # Contactos de agarre definidos por robosuite.
+        reach = 1.0 - np.tanh(10.0 * max(distance - near_distance, 0.0))
+
+        # Smooth gate: 1 within near_distance, 0 beyond far_distance.
+        u = float(np.clip(
+            (far_distance - distance) / (far_distance - near_distance),
+            0.0, 1.0,
+        ))
+        near = u * u * (3.0 - 2.0 * u)
+
+        # Contact-based grasp candidate; retained for existing callers/logging.
         grasp = bool(env._check_grasp(
             gripper=gripper,
             object_geoms=env.cube.contact_geoms,
         ))
 
-        # Altura del centro del cubo cuando descansa sobre la mesa.
-        resting_z = (
-            float(env.table_offset[2])
-            - float(env.cube.bottom_offset[2])
-        )
+        # Nominal resting height, as in the original function.
+        resting_z = float(env.table_offset[2]) - float(env.cube.bottom_offset[2])
         height = max(float(cube_pos[2]) - resting_z, 0.0)
+        lift = float(np.clip(height / lift_target, 0.0, 1.0))
 
-        # Progreso de elevación: escala inicial de 2 cm.
-        lift = float(np.clip(height / 0.02, 0.0, 1.0))
-
-        # La altura solo contribuye cuando se detecta agarre.
-        potential = (
-            0.2 * reach
-            + 0.8 * float(grasp)
-            + 2.0 * float(grasp) * lift
-        )
-
-        return potential, grasp, height
+        # Contact alone earns no bonus. Raising only the TCP gives no lift term.
+        # Do not gate initial lift progress on a binary grasp detector.
+        potential = 0.2 * reach + 2.0 * near * lift
+        return float(potential), grasp, height
 
 
     def _flatten(self, obs):
@@ -234,28 +236,28 @@ class UR5eTask(gym.Env):
         truncated = self.steps >= self.config.horizon and not terminated
         self.needs_reset = terminated or truncated
 
-        # if isinstance(self.raw, Lift):
-        #     potential, grasp, height = self._lift_potential()
+        if isinstance(self.raw, Lift):
+            potential, grasp, height = self._lift_potential()
 
-        #     gamma = 0.99
-        #     next_potential = 0.0 if terminated else potential
+            gamma = 0.99
+            next_potential = 0.0 if terminated else potential
 
-        #     progress_reward = (
-        #         gamma * next_potential
-        #         - self._previous_lift_potential
-        #     )
+            progress_reward = (
+                gamma * next_potential
+                - self._previous_lift_potential
+            )
 
-        #     reward = (
-        #         progress_reward
-        #         - 0.01
-        #         + 5.0 * float(success)
-        #     )
+            reward = (
+                progress_reward
+                - 0.01
+                + 5.0 * float(success)
+            )
 
-        #     self._previous_lift_potential = potential
+            self._previous_lift_potential = potential
 
 
-        if self.config.task == "Lift":
-            self._previous_lift_potential = self._lift_potential()[0]
+        # if self.config.task == "Lift":
+        #     self._previous_lift_potential = self._lift_potential()[0]
         
         # Conserva la información de la tarea y añade las métricas.
         info = dict(info)
