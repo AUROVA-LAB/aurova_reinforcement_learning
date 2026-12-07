@@ -263,27 +263,42 @@ def log_se3(T: torch.Tensor, so3=False):
 
     return torch.cat((phi, rho), dim=-1)
 
-
-def exp_se3(xi: torch.Tensor, so3=False):
+def exp_se3(xi: torch.Tensor, so3=False, compensate=False):
     """
     Entrada:
-        xi: [..., 6].
+        xi: [..., 6], orden [phi, rho].
 
-        so3=False: xi = [phi, rho].
-        so3=True:  xi = [phi, t].
+        so3=False: decodificador SE3, traslación = J(phi) @ rho.
+        so3=True:  decodificador separado, traslación = rho.
+
+        compensate=True:
+            so3=True:  compensa SE3 -> separado.
+            so3=False: compensa separado -> SE3.
+
+        Aplicar sobre xi después del escalado físico de la acción.
 
     Salida:
         Transformación aplanada [..., 16].
     """
     if xi.shape[-1] != 6:
-        raise ValueError(
-            "xi debe tener forma [...,6]"
-        )
+        raise ValueError("xi debe tener forma [...,6]")
 
     phi = xi[..., :3]
     rho = xi[..., 3:]
 
     R, J = _so3_exp_and_jacobian(phi)
+
+    if compensate:
+        if so3:
+            # Política SE3 -> decodificador separado:
+            # rho' = J(phi) @ rho
+            rho = (J @ rho.unsqueeze(-1)).squeeze(-1)
+        else:
+            # Política separada -> decodificador SE3:
+            # J(phi) @ rho' = rho
+            rho = torch.linalg.solve(
+                J, rho.unsqueeze(-1)
+            ).squeeze(-1)
 
     if so3:
         t = rho
@@ -293,7 +308,6 @@ def exp_se3(xi: torch.Tensor, so3=False):
     T = homo_from_rt(R, t)
 
     return T.reshape(xi.shape[:-1] + (16,))
-
 
 
 def log_gram(R: torch.Tensor):
