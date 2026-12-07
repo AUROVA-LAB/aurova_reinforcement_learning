@@ -238,6 +238,7 @@ class UR5eTask(gym.Env):
 
         if isinstance(self.raw, Lift):
             potential, grasp, height = self._lift_potential()
+            potential *= 100.0
 
             gamma = 0.99
             next_potential = 0.0 if terminated else potential
