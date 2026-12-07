@@ -792,8 +792,9 @@ class RLManipulationDirect(DirectRLEnv):
 
         # COMENTADO 4
         # self.saved_actions.append(actions)
+        # action_pose = self.exp_dist(actions, so3=False, compensate=True)
 
-        # # action_pose.view(-1,4,4)[:, :3, 3] /= 2.5
+        # action_pose.view(-1,4,4)[:, :3, 3] /= 2.5
         
         # pose_lab = self.convert_to_Lab(self.pose_group_r)
         # action_pose = self.mul_operator_dist(self.to_group_dist(t = pose_lab[:, :3], r = pose_lab[:, 3:]), action_pose)
@@ -813,60 +814,6 @@ class RLManipulationDirect(DirectRLEnv):
         #   - the joint coordinates for the hand.
         self.actions = self.controller.compute(ee_pos_r, ee_quat_r, jacobian, joint_pos)
 
-
-
-    def V_matrix(self, phi):
-        """phi: (..., 3), vector de rotación en radianes."""
-        theta2 = (phi * phi).sum(dim=-1)
-        theta = torch.sqrt(theta2)
-
-        x, y, z = phi.unbind(dim=-1)
-        zero = torch.zeros_like(x)
-
-        K = torch.stack([
-            zero, -z,    y,
-            z,    zero, -x,
-            -y,   x,    zero,
-        ], dim=-1).reshape(*phi.shape[:-1], 3, 3)
-
-        # V = I + A*K + B*K².
-        # torch.sinc(x) = sin(pi*x)/(pi*x).
-        A = 0.5 * torch.sinc(theta / (2 * torch.pi)).square()
-
-        small = theta2 < 1e-4
-        denominator = theta2.clamp_min(1e-12)
-
-        B = torch.where(
-            small,
-            1 / 6 - theta2 / 120 + theta2.square() / 5040,
-            (1 - torch.sinc(theta / torch.pi)) / denominator,
-        )
-
-        I = torch.eye(3, dtype=phi.dtype, device=phi.device)
-
-        return (
-            I
-            + A[..., None, None] * K
-            + B[..., None, None] * (K @ K)
-        )
-
-
-    def compensate_translation(self, rho, phi, trained_decoder, eval_decoder):
-        """rho y phi ya deben estar escalados físicamente."""
-        if trained_decoder == eval_decoder:
-            return rho
-
-        V = self.V_matrix(phi)
-
-        if trained_decoder == "SE3" and eval_decoder == "T+SO3":
-            return (V @ rho.unsqueeze(-1)).squeeze(-1)
-
-        if trained_decoder == "T+SO3" and eval_decoder == "SE3":
-            return torch.linalg.solve(
-                V, rho.unsqueeze(-1)
-            ).squeeze(-1)
-
-        raise ValueError("Combinación de decodificadores desconocida")
 
     # Method called before executing control actions on the simulation --> Overrides method of DirecRLEnv
     def _pre_physics_step(self, actions: torch.Tensor) -> None:
@@ -949,7 +896,7 @@ class RLManipulationDirect(DirectRLEnv):
         # Transform to the Lie algebra
         self.robot_rot_ee_pose_r_lie = self.log(self.pose_group_r)
         diff = self.diff_operator_dist(target_group_se3, pose_group_se3)
-        self.robot_rot_ee_pose_r_lie_rel = self.log_dist(diff, so3 = False)
+        self.robot_rot_ee_pose_r_lie_rel = self.log_dist(diff, so3 = True)
 
 
         diff = self.diff_operator(self.target_pose_r_group, self.pose_group_r)
@@ -1132,7 +1079,7 @@ class RLManipulationDirect(DirectRLEnv):
                 name = self.cfg.mapping_names[self.cfg.representation]
                 # name = self.cfg.mapping_names[self.cfg.representation+1]
 
-                path = "/workspace/isaaclab/source/isaaclab_tasks/isaaclab_tasks/manager_based/aurova_reinforcement_learning/rl_manipulation/exp10/" + name
+                path = "/workspace/isaaclab/source/isaaclab_tasks/isaaclab_tasks/manager_based/aurova_reinforcement_learning/rl_manipulation/exp10/" + name+"_long"
 
                 print("--- Episode: ", self.episode_count)
  
