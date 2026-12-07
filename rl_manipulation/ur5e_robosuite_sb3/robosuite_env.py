@@ -172,7 +172,7 @@ class UR5eTask(gym.Env):
 
         # Contact alone earns no bonus. Raising only the TCP gives no lift term.
         # Do not gate initial lift progress on a binary grasp detector.
-        potential = 0.2 * reach + 2.0 * near * lift
+        potential = 0.2 * reach + 2.0 * near * lift * grasp
         return float(potential), grasp, height
 
 
@@ -249,7 +249,7 @@ class UR5eTask(gym.Env):
             )
 
             reward = (
-                progress_reward
+                next_potential
                 - 0.01
                 + 5.0 * float(success)
             )
