@@ -263,3 +263,51 @@ def main():
 
 if __name__ == '__main__':
     main()
+
+
+'''
+
+MUJOCO_GL=glfw python - <<'PY'
+import time
+import numpy as np
+from robosuite_env import EnvConfig, UR5eTask
+
+config = EnvConfig(
+    task="PickPlaceCan",
+    observation_name="se3",
+    action_name="se3",
+)
+
+env = UR5eTask(config, render_mode="human")
+
+try:
+    env.reset(seed=14)
+    env.render()
+
+    for step in range(2000):
+        start = time.monotonic()
+
+        # Acción: [phi_x, phi_y, phi_z, rho_x, rho_y, rho_z, pinza]
+        action = np.zeros(env.action_space.shape, dtype=np.float32)
+
+        # Movimiento periódico en el eje X local del TCP.
+        action[3] = 0.4 * np.cos(2 * np.pi * step / 100)
+
+        # Alternar apertura y cierre de la pinza.
+        action[-1] = 1.0 if (step // 60) % 2 == 0 else -1.0
+
+        obs, reward, terminated, truncated, info = env.step(action)
+
+        if terminated or truncated:
+            env.reset()
+
+        time.sleep(max(0, 1 / config.control_freq
+                       - (time.monotonic() - start)))
+
+except KeyboardInterrupt:
+    pass
+finally:
+    env.close()
+PY
+
+'''

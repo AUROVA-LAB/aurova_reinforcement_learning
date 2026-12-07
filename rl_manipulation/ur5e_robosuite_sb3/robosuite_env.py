@@ -10,11 +10,52 @@ from gymnasium import spaces
 from scipy.spatial.transform import Rotation
 import robosuite as suite
 from robosuite.controllers import load_composite_controller_config
+from robosuite.environments.manipulation.lift import Lift
 
 from representations import load_representation, validate_delta
 
 
 TASKS = ('Lift', 'PickPlaceCan', 'NutAssemblySquare', 'Stack')
+
+
+
+
+class LiftAlargado(Lift):
+    # Semidimensiones: objeto de 12 × 5 × 5 cm.
+    HALF_SIZE = np.array([0.060, 0.025, 0.025])
+    LIFT_HEIGHT = 0.05
+
+    def _load_model(self):
+        super()._load_model()
+
+        # Actualiza las dimensiones usadas para colocar el objeto.
+        self.cube.size = self.HALF_SIZE.copy()
+
+        # Localiza el objeto en el XML de la escena.
+        body = self.model.worldbody.find(
+            f".//body[@name='{self.cube.root_body}']"
+        )
+        if body is None:
+            raise RuntimeError("No se encontró el cuerpo del objeto")
+
+        size_xml = " ".join(map(str, self.HALF_SIZE))
+
+        # Actualiza geometrías visuales y de colisión,
+        # tanto en el objeto como en la escena ensamblada.
+        for root in (self.cube.get_obj(), body):
+            for geom in root.iter("geom"):
+                geom.set("size", size_xml)
+
+    def _check_success(self):
+        object_z = float(
+            self.sim.data.body_xpos[self.cube_body_id][2]
+        )
+        resting_z = (
+            float(self.table_offset[2])
+            - float(self.cube.bottom_offset[2])
+        )
+        return object_z > resting_z + self.LIFT_HEIGHT
+
 
 
 @dataclass
@@ -61,8 +102,16 @@ class UR5eTask(gym.Env):
                    impedance_mode='fixed', input_min=-1, input_max=1,
                    output_min=(-self.osc_scales).tolist(), output_max=self.osc_scales.tolist())
         controller['body_parts'] = {'right': arm}
+
+        task_name = (
+            "LiftAlargado"
+            if self.config.task == "Lift"
+            else self.config.task
+        )
+
         self.raw = suite.make(
-            env_name=self.config.task, robots='UR5e',
+            env_name=task_name,
+            robots='UR5e',
             gripper_types='RobotiqThreeFingerGripper', controller_configs=controller,
             has_renderer=render_mode == 'human', has_offscreen_renderer=False,
             use_camera_obs=False, use_object_obs=True, reward_shaping=True,
@@ -85,6 +134,46 @@ class UR5eTask(gym.Env):
         self.steps = 0
         self.needs_reset = True
 
+
+    def _lift_potential(self):
+        env = self.raw
+        gripper = env.robots[0].gripper["right"]
+
+        cube_pos = env.sim.data.body_xpos[env.cube_body_id]
+        tcp_pos = env.sim.data.site_xpos[
+            env.robots[0].eef_site_id["right"]
+        ]
+
+        # Cercanía al objeto.
+        distance = np.linalg.norm(tcp_pos - cube_pos)
+        reach = 1.0 - np.tanh(10.0 * distance)
+
+        # Contactos de agarre definidos por robosuite.
+        grasp = bool(env._check_grasp(
+            gripper=gripper,
+            object_geoms=env.cube.contact_geoms,
+        ))
+
+        # Altura del centro del cubo cuando descansa sobre la mesa.
+        resting_z = (
+            float(env.table_offset[2])
+            - float(env.cube.bottom_offset[2])
+        )
+        height = max(float(cube_pos[2]) - resting_z, 0.0)
+
+        # Progreso de elevación: escala inicial de 2 cm.
+        lift = float(np.clip(height / 0.02, 0.0, 1.0))
+
+        # La altura solo contribuye cuando se detecta agarre.
+        potential = (
+            0.2 * reach
+            + 0.8 * float(grasp)
+            + 2.0 * float(grasp) * lift
+        )
+
+        return potential, grasp, height
+
+
     def _flatten(self, obs):
         # Include the gripper's internal command accumulator: its dynamics have memory.
         command = self.raw.robots[0].gripper['right'].current_action
@@ -106,6 +195,11 @@ class UR5eTask(gym.Env):
             self.action_space.seed(seed)
         obs = self.raw.reset()
         self.latest_obs = obs
+
+
+        if isinstance(self.raw, Lift):
+            self._previous_lift_potential = self._lift_potential()[0]
+
         self.raw.robots[0].part_controllers['right'].set_goal_update_mode('achieved')
         self.steps = 0
         self.needs_reset = False
@@ -139,14 +233,52 @@ class UR5eTask(gym.Env):
         terminated = success
         truncated = self.steps >= self.config.horizon and not terminated
         self.needs_reset = terminated or truncated
-        # Custom representations may have no SE3 coupling metric. Use NaN, not a false zero.
-        info = dict(info, **metrics)
-        info.update(is_success=success, coupling_m=float(metrics.get('coupling_m', np.nan)),
-                    commanded_translation_m=float(np.linalg.norm(dp)),
-                    commanded_rotation_rad=float(np.linalg.norm(dphi)))
-        if self.render_mode == 'human':
+
+        if isinstance(self.raw, Lift):
+            potential, grasp, height = self._lift_potential()
+
+            gamma = 0.99
+            next_potential = 0.0 if terminated else potential
+
+            progress_reward = (
+                gamma * next_potential
+                - self._previous_lift_potential
+            )
+
+            reward = (
+                progress_reward
+                - 0.01
+                + 5.0 * float(success)
+            )
+
+            self._previous_lift_potential = potential
+
+
+        if self.config.task == "Lift":
+            self._previous_lift_potential = self._lift_potential()[0]
+        
+        # Conserva la información de la tarea y añade las métricas.
+        info = dict(info)
+        info.update(metrics)
+
+        info.update(
+            is_success=bool(success),
+            coupling_m=float(metrics.get("coupling_m", np.nan)),
+            commanded_translation_m=float(np.linalg.norm(dp)),
+            commanded_rotation_rad=float(np.linalg.norm(dphi)),
+        )
+
+        if self.render_mode == "human":
             self.render()
-        return self._flatten(obs), float(reward), terminated, truncated, info
+
+        return (
+            self._flatten(obs),
+            float(reward),
+            terminated,
+            truncated,
+            info,
+        )
+        
 
     def describe(self):
         return dict(environment=asdict(self.config), observation_schema=self.schema,

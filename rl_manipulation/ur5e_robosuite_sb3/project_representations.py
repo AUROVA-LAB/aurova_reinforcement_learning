@@ -34,10 +34,14 @@ def task_poses(env):
     eef[:3, :3] = env.sim.data.site_xmat[site].reshape(3, 3)
     eef[:3, 3] = env.sim.data.site_xpos[site]
     name = type(env).__name__
-    if name == 'Lift':
+    if name in ("Lift", "LiftAlargado"):
         obj = body_pose(env, env.cube_body_id)
+
         fixture = np.eye(4)
-        fixture[:3, 3] = env.table_offset + [0., 0., .08]
+        fixture[:3, 3] = env.table_offset
+        fixture[2, 3] += (
+            -float(env.cube.bottom_offset[2]) + 0.05
+        )
     elif name == 'PickPlaceCan':
         obj = body_pose(env, env.obj_body_id[env.objects[env.object_id].name])
         fixture = body_pose(env, env.sim.model.body_name2id('bin2'))
