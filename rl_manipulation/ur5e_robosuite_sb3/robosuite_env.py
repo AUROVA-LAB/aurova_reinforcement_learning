@@ -97,7 +97,7 @@ class UR5eTask(gym.Env):
         arm = controller['body_parts']['right']
         # Controller transport bounds are separate from policy coefficient scales.
         # Never clip a representation-dependent physical motion silently.
-        self.osc_scales = np.array([.05]*3 + [.5]*3)
+        self.osc_scales = np.array([.01]*3 + [.5]*3)
         arm.update(type='OSC_POSE', input_type='delta', input_ref_frame='world',
                    impedance_mode='fixed', input_min=-1, input_max=1,
                    output_min=(-self.osc_scales).tolist(), output_max=self.osc_scales.tolist())
