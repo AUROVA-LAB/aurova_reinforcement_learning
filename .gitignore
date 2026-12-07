@@ -3,6 +3,8 @@ output/
 logs/
 ycb_aux/
 wandb/
+runs/
+exp*/
 *.zip
 *.png
 *.pth
@@ -11,5 +13,4 @@ wandb/
 *.pdf
 *.png
 *.csv
-exp*/
 *.json
