@@ -1,4 +1,4 @@
-"""Full-task observations and direct actions for SE3, T+SO3, T+Q, and raw DQ.
+"""Object pose relative to TCP; the wrapper appends the gripper command.
 
 Quaternion actions: scaled output + IDENTITY, normalize, then compose locally.
 The factory also implements the extension contract in representations.py.
@@ -36,12 +36,8 @@ def task_poses(env):
     name = type(env).__name__
     if name in ("Lift", "LiftAlargado"):
         obj = body_pose(env, env.cube_body_id)
-
         fixture = np.eye(4)
-        fixture[:3, 3] = env.table_offset
-        fixture[2, 3] += (
-            -float(env.cube.bottom_offset[2]) + 0.05
-        )
+        fixture[:3, 3] = env.table_offset + [0., 0., .08]
     elif name == 'PickPlaceCan':
         obj = body_pose(env, env.obj_body_id[env.objects[env.object_id].name])
         fixture = body_pose(env, env.sim.model.body_name2id('bin2'))
@@ -65,8 +61,8 @@ class ProjectRepresentation:
                  action_translation_scale=None, action_rotation_scale=None):
         if observation_name not in NAMES or action_name not in NAMES:
             raise ValueError(f'Available representations: {NAMES}')
-        if pose_mode not in ('relative', 'absolute'):
-            raise ValueError('pose_mode must be relative or absolute')
+        if pose_mode != 'relative':
+            raise ValueError('Object-pose-only observations require pose_mode=relative')
         if decoder is not None and action_name not in ('se3', 'tso3'):
             raise ValueError('Decoder swaps are defined here only for the two matrix action maps')
         self.observation_name, self.action_name = observation_name, action_name
@@ -82,19 +78,14 @@ class ProjectRepresentation:
             raise ValueError('Coefficient scales must be positive')
 
     def encode_observation(self, raw_obs, task_env):
-        base, eef, obj, fixture = task_poses(task_env)
-        if self.pose_mode == 'relative':
-            inv = inverse_pose(eef)
-            poses = [inv @ obj, inv @ fixture]
-        else:
-            inv = inverse_pose(base)
-            poses = [inv @ eef, inv @ obj, inv @ fixture]
-        # Common robot features contain NO duplicate Cartesian poses. Do not feed
-        # all eleven simulated finger joints: the real 3F need not measure them.
-        # The wrapper appends the known one-dimensional gripper command instead.
-        common = [np.asarray(raw_obs[k]).reshape(-1) for k in
-                  ('robot0_joint_pos_cos', 'robot0_joint_pos_sin', 'robot0_joint_vel')]
-        return np.concatenate([encode_pose(p, self.observation_name) for p in poses] + common)
+        """Encode only the active object's pose in the current TCP frame.
+
+        UR5eTask._flatten appends the existing scalar gripper command.
+        No destination pose or arm joint state enters this observation.
+        """
+        _, eef, obj, _ = task_poses(task_env)
+        relative_pose = inverse_pose(eef) @ obj
+        return encode_pose(relative_pose, self.observation_name)
 
     def decode_arm(self, arm_action, raw_obs, task_env):
         a = np.asarray(arm_action, dtype=np.float64)
