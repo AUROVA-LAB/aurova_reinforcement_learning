@@ -1,3 +1,16 @@
 __pycache__/
 output/
 logs/
+ycb_aux/
+wandb/
+runs/
+exp*/
+*.zip
+*.png
+*.pth
+*.txt
+*.pickle
+*.pdf
+*.png
+*.csv
+*.json
