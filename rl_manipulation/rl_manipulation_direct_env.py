@@ -481,9 +481,6 @@ class RLManipulationDirect(DirectRLEnv):
         # Obtains a tensor of indices (a tensor containing tensors from 0 to the number of markers)
         marker_indices = torch.arange(self.scene.extras["markers"].num_prototypes).repeat(self.num_envs)
 
-        print("    ", torch.round(self.debug_interm_pose_w, decimals=3))
-
-
         # Updates poses in simulation
         self.scene.extras["markers"].visualize(translations = torch.cat((
                                                                          self.debug_robot_ee_pose_w[:, :3],
@@ -596,7 +593,9 @@ class RLManipulationDirect(DirectRLEnv):
                                          self.dist_function, self.log_dist, self.diff_operator)
 
 
-        flag = dist < dist_180
+        flag = (dist < dist_180).unsqueeze(-1)
+        print(flag)
+        print(dist, dist_180)
 
         self.target_pose_r = self.target_pose_r * flag + torch.logical_not(flag) * self.target_pose_r_180
         self.target_pose_r_group = self.target_pose_r_group * flag + torch.logical_not(flag) * self.target_pose_r_group_180
@@ -762,13 +761,11 @@ class RLManipulationDirect(DirectRLEnv):
             dist = self.compute_distance(self.pose_group_r, self.target_pose_r, self.convert_to_Lab, self.to_group_dist,
                                          self.dist_function, self.log_dist, self.diff_operator)
             
-            interm_dist = self.compute_distance(self.pose_group_r, self.end_target_pose_r, self.convert_to_Lab, self.to_group_dist,
+            interm_dist = self.compute_distance(self.pose_group_r, self.interm_target_pose_r, self.convert_to_Lab, self.to_group_dist,
                                                      self.dist_function, self.log_dist, self.diff_operator)
             
-            end_dist = self.compute_distance(self.pose_group_r, self.target_pose_r, self.convert_to_Lab, self.to_group_dist,
-                                                     self.dist_function, self.log_dist, self.diff_operator)
-            
-            
+            end_dist = self.compute_distance(self.pose_group_r, self.end_target_pose_r, self.convert_to_Lab, self.to_group_dist,
+                                                     self.dist_function, self.log_dist, self.diff_operator)            
         
         
         # --- Contacts ---
