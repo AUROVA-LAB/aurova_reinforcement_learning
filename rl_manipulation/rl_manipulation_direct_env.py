@@ -594,8 +594,6 @@ class RLManipulationDirect(DirectRLEnv):
 
 
         flag = (dist < dist_180).unsqueeze(-1)
-        print(flag)
-        print(dist, dist_180)
 
         self.target_pose_r = self.target_pose_r * flag + torch.logical_not(flag) * self.target_pose_r_180
         self.target_pose_r_group = self.target_pose_r_group * flag + torch.logical_not(flag) * self.target_pose_r_group_180
