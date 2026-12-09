@@ -181,4 +181,3 @@ def log_stereo(dq: torch.Tensor):
     # Concatenate the logarithm of the primary part with the translation
     return torch.cat((log_stereo_q(q = dq[:, :4]), 
                       dq_translation(dq = dq)), dim = -1)
-

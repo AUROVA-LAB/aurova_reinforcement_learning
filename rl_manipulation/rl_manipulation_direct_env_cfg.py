@@ -5,6 +5,7 @@ import torch
 import copy
 import numpy as np
 from scipy.spatial.transform import Rotation
+import gymnasium as gym
 
 from isaaclab_tasks.manager_based.aurova_reinforcement_learning.rl_manipulation.robots_cfg import *
 
@@ -42,7 +43,7 @@ def rot2tensor(rot: Rotation) -> torch.tensor:
     return rot_tensor_quat
 
 
-rot_180_z_pos = Rotation.from_rotvec(pi/2 * np.array([0, 1, 0]))        # Positive 180 degrees rotation in Z axis 
+rot_180_z_pos = Rotation.from_rotvec(pi * np.array([0, 0, 1]))        # Positive 180 degrees rotation in Z axis 
 rot_45_z_pos = Rotation.from_rotvec((pi/4) * np.array([0, 0, 1]))     # Positive 45 degrees rotation in Z axis 
 
 # Configuration class for the environment
@@ -55,10 +56,14 @@ class RLManipulationDirectCfg(DirectRLEnvCfg):
     max_steps = 900             # Maximum steps in an episode
     
 
+    # models = [["2025-05-06_18-49-55/model", "2025-12-12_10-04-45/model", "2025-05-06_18-49-55/model"],
+    #           ["2025-05-06_18-49-55/model"],
+    #           ["2025-05-06_18-49-55/model", "2025-05-06_18-49-55/model", "2025-05-06_18-49-55/model"],
+    #           ["2025-05-06_18-49-55/model", "2026-02-12_13-07-48/model_148480000_steps"]]
     models = [["2025-05-06_18-49-55/model", "2025-12-12_10-04-45/model", "2025-05-06_18-49-55/model"],
-              ["2025-05-06_18-49-55/model"],
-              ["2025-05-06_18-49-55/model", "2025-05-06_18-49-55/model", "2025-05-06_18-49-55/model"],
-              ["2025-05-06_18-49-55/model", "2026-02-12_13-07-48/model_148480000_steps"]]
+              ["2026-11-19_07-59-53/model"],
+              ["2026-11-18_17-37-10/model", "2025-05-06_18-49-55/model", "2025-05-06_18-49-55/model"],
+              ["2025-05-06_18-49-55/model", "2026-11-16_09-54-17/model", "2026-11-18_12-43-03/model"]]
 
     # --- Mapping configuration ---
     DQ = 0
@@ -75,25 +80,33 @@ class RLManipulationDirectCfg(DirectRLEnvCfg):
     size_group = sizes[0][representation]
     distance = 0
     path_to_pretrained = models[representation][mapping] # Path to the pre-trained approaching model
+    se3_dist = True
 
     # Scalings for each action
-    scalings = [[[0.01, 0.001], [0.03,  0.006], [0.01, 0.007]],
-                [[0.007, 0.02]],
-                [[0.006, 0.025], [0.006, 0.03], [0.007, 0.015], [0.007, 0.015]],
-                [[0.02,  0.004], [0.03,  0.006]]]
+    # Scalings for each action
+    # scalings = [[[0.01, 0.001], [0.01, 0.005], [0.01, 0.005]],
+    #             [[0.007, 0.02]],
+    #             [[0.006, 0.025], [0.006, 0.03], [0.007, 0.015], [0.007, 0.015]],
+    #             [[0.01,  0.005], [0.01,  0.005], [0.01, 0.005]]]
+
+    scalings = [[[0.008, 0.0015], [0.01, 0.005], [0.00738, 0.00833]],
+                [[0.00626, 0.01095]],
+                [[0.0065, 0.006], [0.006, 0.03], [0.007, 0.015], [0.007, 0.015]],
+                [[	0.01555, 0.00605], [0.01573, 0.00658], [0.01379, 0.00679]]]
+                                        # SE3 = T+SO3 -> *3.5 o 5.3
 
     action_scaling = scalings[representation][mapping]
     grip_scaling = 5
 
 
     # --- Action / observation space ---
-    observation_space = 9*2          # Number of actions per environment (overridden)
-    action_space = 1                 # Number of observations per environment (overridden)
+    action_space = gym.spaces.Box(-1.0, 1.0, (1,), dtype=np.float32)             # Number of actions per environment (overridden)
+    observation_space = 6*2       # Number of observations per environment (overridden)
     state_space = observation_space
 
     num_envs = 1                # Number of environments by default (overriden)
 
-    debug_markers = False       # Activate marker visualization
+    debug_markers = True       # Activate marker visualization
     save_imgs = False           # Activate image saving from cameras
     render_imgs = False          # Activate image rendering
     render_steps = 6            # Render images every certain amount of steps
@@ -178,11 +191,11 @@ class RLManipulationDirectCfg(DirectRLEnvCfg):
     marker_cfg: VisualizationMarkersCfg = VisualizationMarkersCfg(
         prim_path="/Visuals/myMarkers",
         markers={
-            "target_point": sim_utils.UsdFileCfg(
-                usd_path=f"{ISAAC_NUCLEUS_DIR}/Props/UIElements/frame_prim.usd",
-                scale=(0.1, 0.1, 0.1),
-                visible = debug_markers
-            ),
+            # "target_point": sim_utils.UsdFileCfg(
+            #     usd_path=f"{ISAAC_NUCLEUS_DIR}/Props/UIElements/frame_prim.usd",
+            #     scale=(0.1, 0.1, 0.1),
+            #     visible = debug_markers
+            # ),
             "interm_point": sim_utils.UsdFileCfg(
                 usd_path=f"{ISAAC_NUCLEUS_DIR}/Props/UIElements/frame_prim.usd",
                 scale=(0.1, 0.1, 0.1),
@@ -286,8 +299,8 @@ class RLManipulationDirectCfg(DirectRLEnvCfg):
     target_pose = [-0.4919, 0.1333, 0.04, 0,pi,0]
     target_pose_2 = [-0.4308,  0.1459,  0.4802,  3.1350, -0.1133, 2.2588]
 
-    target_poses_incs = [[-0.2,  0.2],
-                         [-0.2,   0.2],
+    target_poses_incs = [[-0.1,  0.1],
+                         [-0.1,   0.1],
                          [-0.35*0,   0.225*0],
                          [-3*pi/5*0,  3*pi/5*0],
                          [-3*pi/5*0,  3*pi/5*0],
@@ -309,8 +322,8 @@ class RLManipulationDirectCfg(DirectRLEnvCfg):
 
     # ---- Reward variables ----
     # Position threshold for ending the episode
-    interm_distance_thres =  0.0375 
-    distance_thres =  0.0575 
+    interm_distance_thres =  0.01
+    distance_thres =  0.01 
 
     # Bonus for reaching the target
     bonus_tgt_reached = 200

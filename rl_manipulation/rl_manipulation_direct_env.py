@@ -185,12 +185,48 @@ class RLManipulationDirect(DirectRLEnv):
         self.mul_operator = mul_operators[cfg.representation]                   # Multiply operator
         self.normalize = normalizes[cfg.representation]                         # Normalization function
         self.identities = identities[cfg.representation]
-
+        self.identity = torch.tensor(identities[cfg.representation]).repeat(self.num_envs, 1).to(self.device).float()   
         
         # Identity of the poses
         self.pose_group_r = torch.tensor(self.identities).to(self.device).repeat(self.num_envs, 1).float()
         self.target_pose_r_group2 = torch.tensor(self.identities).to(self.device).repeat(self.num_envs, 1).float()
         self.target_pose_r_group = torch.tensor(self.identities).to(self.device).repeat(self.num_envs, 1).float()
+
+
+        self.log_dist = log_se3
+        self.exp_dist = exp_se3
+        self.to_group_dist = homo_from_mat_trans_LAB
+        self.convert_to_Lab_dist = convert_homo_to_Lab
+        self.diff_operator_dist = mat_diff
+        self.mul_operator_dist = mat_mul
+        self.normalize_dist = norm_mat
+
+        self.log_dq = log_bruno
+        self.exp_dq = exp_bruno
+        
+        self.convert_to_group_dq = dq_from_tr
+        self.convert_to_Lab_dq = convert_dq_to_Lab
+
+        self.max_obs_rot = -100000
+        self.max_obs_pos = -100000
+
+        self.min_obs_rot =  100000
+        self.min_obs_pos =  100000
+
+        self.max_obs_rot2 = -100000
+        self.max_obs_pos2 = -100000
+
+        self.min_obs_rot2 =  100000
+        self.min_obs_pos2 =  100000
+
+        self.actions_ee = torch.zeros(6).to(self.device).repeat(self.num_envs, 1).float()
+
+        self.episode_count = 0
+
+
+
+
+
 
 
 
@@ -344,15 +380,38 @@ class RLManipulationDirect(DirectRLEnv):
         self.g_action = grip_action.squeeze(-1)
         actions = self.teacher_action
 
-        # Lie increment -> plus operator
-        action_pose = self.exp(self.robot_rot_ee_pose_r_lie_rel + actions)
-  
-        action_pose = self.mul_operator(self.target_pose_r_group, action_pose)
-        action_pose = self.normalize(action_pose)
-        # action_pose = self.exp(actions + self.robot_rot_ee_pose_r_lie)
+        # COMENTADO 1
+        # Perform increment in the algebra and exponential map -> (plus operator)
+        # action_pose = self.exp(self.robot_rot_ee_pose_r_lie_rel2 + actions)
+        # action_pose = self.mul_operator(self.target_pose_r_group, action_pose)
+        # action_pose = self.normalize(action_pose)
 
-        # Convert to IsaacLab representation (translation, quaternion)
-        action_pose_lab = self.convert_to_Lab(action_pose)
+        # COMENTADO 2
+        # action_pose = self.exp(actions)
+        # action_pose = self.mul_operator(self.pose_group_r, action_pose)
+        # action_pose = self.normalize(action_pose)
+        # action_pose_lab = self.convert_to_Lab(action_pose)
+
+        # COMENTADO 3
+        # actions += self.identity
+        # action_pose = self.exp(actions)
+        # action_pose = self.normalize(action_pose)
+        # action_pose = self.mul_operator(self.pose_group_r, action_pose)
+        # action_pose = self.normalize(action_pose)
+        # action_pose_lab = self.convert_to_Lab(action_pose)
+
+
+        # COMENTADO 4
+        # self.saved_actions.append(actions)
+        action_pose = self.exp_dist(actions, so3=False, compensate=False)
+
+        # action_pose.view(-1,4,4)[:, :3, 3] /= 2.5
+        
+        pose_lab = self.convert_to_Lab(self.pose_group_r)
+        action_pose = self.mul_operator_dist(self.to_group_dist(t = pose_lab[:, :3], r = pose_lab[:, 3:]), action_pose)
+        action_pose = self.normalize_dist(action_pose)
+        action_pose_lab = self.convert_to_Lab_dist(action_pose)
+        
 
         # Set the command for the IKDifferentialController
         self.controller.set_command(action_pose_lab)
@@ -387,7 +446,12 @@ class RLManipulationDirect(DirectRLEnv):
         '''
         
         # Obtain theacher action
-        self.teacher_action = torch.tensor(self.teacher_model.predict(self.teacher_input.cpu().numpy(), deterministic = True)[0]).to(self.device)
+        obs = copy.deepcopy(self.teacher_input)
+        obs[:, :3] /= 1.64       # TQ norel 0.851 # DQ+ norel # 1.0   # T+so3 norel: 3.2  # MAT norel: 3.127 # DQ norel: 2.42  # T+Q: 0.43 # DQ: 1.0 , T+SO3: 1.57 MATNEW: 1.64 # DQ+: 0.74
+        obs[:, 3:6] /= 0.43      # TQ norel 1.0   # DQ+ norel # 0.364 # T+so3 norel: 0.83 # MAT norel: 1.317 # DQ norel: 1.47  # T+Q: 1.0  # DQ:  1.0, T+SO3: 0.4 MATNEW: 0.43 # DQ+: 0.24
+        
+                
+        self.teacher_action = torch.tensor(self.teacher_model.predict(obs.cpu().numpy(), deterministic = True)[0]).to(self.device)
         self.teacher_action = self._preprocess_actions(self.teacher_action, gripper = False)
         
         # Preprocessing actions
@@ -417,15 +481,19 @@ class RLManipulationDirect(DirectRLEnv):
         # Obtains a tensor of indices (a tensor containing tensors from 0 to the number of markers)
         marker_indices = torch.arange(self.scene.extras["markers"].num_prototypes).repeat(self.num_envs)
 
+        print("    ", torch.round(self.debug_interm_pose_w, decimals=3))
+
 
         # Updates poses in simulation
-        self.scene.extras["markers"].visualize(translations = torch.cat((self.debug_robot_ee_pose_w[:, :3],
-                                                                         self.debug_target_pose_w[:, :3],
-                                                                         self.debug_end_pose_w[:, :3],
+        self.scene.extras["markers"].visualize(translations = torch.cat((
+                                                                         self.debug_robot_ee_pose_w[:, :3],
+                                                                        #  self.debug_target_pose_w[:, :3],
+                                                                        #  self.debug_end_pose_w[:, :3],
                                                                          self.debug_interm_pose_w[:, :3])), 
-                                                orientations = torch.cat((self.debug_robot_ee_pose_w[:, 3:], 
-                                                                          self.debug_target_pose_w[:, 3:],
-                                                                          self.debug_end_pose_w[:, 3:],
+                                                orientations = torch.cat((
+                                                                          self.debug_robot_ee_pose_w[:, 3:], 
+                                                                        #   self.debug_target_pose_w[:, 3:],
+                                                                        #   self.debug_end_pose_w[:, 3:],
                                                                           self.debug_interm_pose_w[:, 3:]),), 
                                                 marker_indices=marker_indices)
 
@@ -458,6 +526,32 @@ class RLManipulationDirect(DirectRLEnv):
             - None
         '''
 
+
+        # --- Robot poses ---
+        # Obtain the pose of the robot's end effector in world frame
+        self.debug_robot_ee_pose_w = self.scene.articulations[self.cfg.keys[self.cfg.robot]].data.body_state_w[:, self.ee_jacobi_idx+1, 0:7]
+
+        # Obtain the pose of the end effector in the robot's root frame
+        robot_rot_ee_pos_r, robot_rot_ee_quat_r = subtract_frame_transforms(t01 = self.robot_root_pose_w[:, :3], q01 = self.robot_root_pose_w[:, 3:],
+                                                                            t02 = self.debug_robot_ee_pose_w[:, :3], q02 = self.debug_robot_ee_pose_w[:, 3:])
+
+        # Fix double cover
+        neg_idx = robot_rot_ee_quat_r[:, 0] < 0.0
+        robot_rot_ee_quat_r[neg_idx] *= -1
+
+
+        # Build the group object
+        self.pose_group_r = self.convert_to_group(robot_rot_ee_pos_r, robot_rot_ee_quat_r)
+
+        # Debug robot poses
+        robot_pos_rot_w, robot_rot_rot_w  = combine_frame_transforms(t01 = self.robot_root_pose_w[:, :3], q01 = self.robot_root_pose_w[:, 3:],
+                                                                        t12 = robot_rot_ee_pos_r,            q12 = robot_rot_ee_quat_r)
+
+        self.debug_robot_ee_pose_w  = torch.cat((robot_pos_rot_w, robot_rot_rot_w), dim = -1)
+
+
+
+
         
         # --- Target pose ---
         # Obtain the pose for the target in the world frame
@@ -469,8 +563,21 @@ class RLManipulationDirect(DirectRLEnv):
         # Displace the target point so it is on top of the object
         grasp_point_obj_pos_r_rot, grasp_point_obj_quat_r_rot = combine_frame_transforms(t01 = grasp_point_obj_pos_r, q01 = grasp_point_obj_quat_r,
                                                                                          t12 = self.z_displ, q12 = self.cfg.rot_45_z_pos_quat)
-        
+
+        # Fix double cover
+        neg_idx = grasp_point_obj_quat_r_rot[:, 0] < 0.0
+        grasp_point_obj_quat_r_rot[neg_idx] *= -1
+
+
+        _, grasp_point_obj_quat_r_rot_180 = combine_frame_transforms(t01 = grasp_point_obj_pos_r, q01 = grasp_point_obj_quat_r,
+                                                                     t12 = torch.zeros_like(self.z_displ), q12 = self.cfg.rot_180_z_pos_quat)
+
+
         # Target pose to the Lie Algebra
+        self.target_pose_r_180 = torch.cat((grasp_point_obj_pos_r_rot, grasp_point_obj_quat_r_rot_180), dim = -1)
+        self.target_pose_r_group_180 = self.convert_to_group(grasp_point_obj_pos_r_rot, grasp_point_obj_quat_r_rot_180)
+        self.target_pose_r_lie_180 = self.log(self.target_pose_r_group_180)
+
         self.target_pose_r = torch.cat((grasp_point_obj_pos_r_rot, grasp_point_obj_quat_r_rot), dim = -1)
         self.target_pose_r_group = self.convert_to_group(grasp_point_obj_pos_r_rot, grasp_point_obj_quat_r_rot)
         self.target_pose_r_lie = self.log(self.target_pose_r_group)
@@ -482,11 +589,24 @@ class RLManipulationDirect(DirectRLEnv):
         self.debug_target_pose_w = torch.cat((tgt_pos_rot_w, tgt_rot_rot_w), dim = -1)
 
 
+        dist = self.compute_distance(self.pose_group_r, self.target_pose_r, self.convert_to_Lab, self.to_group_dist,
+                                     self.dist_function, self.log_dist, self.diff_operator)
+
+        dist_180 = self.compute_distance(self.pose_group_r, self.target_pose_r_180, self.convert_to_Lab, self.to_group_dist,
+                                         self.dist_function, self.log_dist, self.diff_operator)
+
+
+        flag = dist < dist_180
+
+        self.target_pose_r = self.target_pose_r * flag + torch.logical_not(flag) * self.target_pose_r_180
+        self.target_pose_r_group = self.target_pose_r_group * flag + torch.logical_not(flag) * self.target_pose_r_group_180
+        self.target_pose_r_lie = self.target_pose_r_lie * flag + torch.logical_not(flag) * self.target_pose_r_lie_180
+
 
         # --- Intermediate poses ---
         # Builds the intermediate pose
-        self.interm_target_pose_r = torch.cat((grasp_point_obj_pos_r_rot, grasp_point_obj_quat_r_rot), dim = -1)
-        self.interm_target_pose_r[:, 2] += 0.15
+        self.interm_target_pose_r = self.target_pose_r.clone()
+        self.interm_target_pose_r[:, 2] += 0.2
 
         # Transform to the group and its Lie Algebra
         self.interm_target_pose_r_group = self.convert_to_group(self.interm_target_pose_r[:, :3], self.interm_target_pose_r[:, 3:])
@@ -496,27 +616,7 @@ class RLManipulationDirect(DirectRLEnv):
         interm_pos_rot_w, interm_rot_rot_w  = combine_frame_transforms(t01 = self.robot_root_pose_w[:, :3],    q01 = self.robot_root_pose_w[:, 3:],
                                                                        t12 = self.interm_target_pose_r[:, :3], q12 = self.interm_target_pose_r[:, 3:])
         
-        self.debug_robot_ee_pose_w  = torch.cat((interm_pos_rot_w, interm_rot_rot_w), dim = -1)
-
-
-
-        # --- Robot poses ---
-        # Obtain the pose of the robot's end effector in world frame
-        self.debug_robot_ee_pose_w = self.scene.articulations[self.cfg.keys[self.cfg.robot]].data.body_state_w[:, self.ee_jacobi_idx+1, 0:7]
-
-        # Obtain the pose of the end effector in the robot's root frame
-        robot_rot_ee_pos_r, robot_rot_ee_quat_r = subtract_frame_transforms(t01 = self.robot_root_pose_w[:, :3], q01 = self.robot_root_pose_w[:, 3:],
-                                                                            t02 = self.debug_robot_ee_pose_w[:, :3], q02 = self.debug_robot_ee_pose_w[:, 3:])
-
-        # Build the group object
-        self.pose_group_r = self.convert_to_group(robot_rot_ee_pos_r, robot_rot_ee_quat_r)
-
-        # Debug robot poses
-        robot_pos_rot_w, robot_rot_rot_w  = combine_frame_transforms(t01 = self.robot_root_pose_w[:, :3], q01 = self.robot_root_pose_w[:, 3:],
-                                                                     t12 = robot_rot_ee_pos_r,            q12 = robot_rot_ee_quat_r)
-
-        self.debug_robot_ee_pose_w  = torch.cat((robot_pos_rot_w, robot_rot_rot_w), dim = -1)
-        
+        self.debug_interm_pose_w  = torch.cat((interm_pos_rot_w, interm_rot_rot_w), dim = -1)
 
 
         # --- Lie observations --- 
@@ -532,11 +632,27 @@ class RLManipulationDirect(DirectRLEnv):
         self.end_robot_rot_ee_pose_r_lie_rel = self.log(diff_end)
 
 
+        pose_group_se3 = self.to_group_dist(robot_rot_ee_pos_r, robot_rot_ee_quat_r)
+        target_group_se3 = self.to_group_dist(self.target_pose_r[:, :3], self.target_pose_r[:, 3:])
+        interm_group_se3 = self.to_group_dist(self.interm_target_pose_r[:, :3], self.interm_target_pose_r[:, 3:])
+        end_group_se3 = self.to_group_dist(self.end_target_pose_r[:, :3], self.end_target_pose_r[:, 3:])
+
+        # Transform to the Lie algebra
+        diff = self.diff_operator_dist(target_group_se3, pose_group_se3)
+        self.robot_rot_ee_pose_r_lie_rel2 = self.log_dist(diff, so3 = False)
+
+        diff_interm = self.diff_operator_dist(interm_group_se3, pose_group_se3)
+        self.interm_robot_rot_ee_pose_r_lie_rel2 = self.log_dist(diff_interm, so3 = False)
+
+        diff_end = self.diff_operator_dist(end_group_se3, pose_group_se3)
+        self.end_robot_rot_ee_pose_r_lie_rel2 = self.log_dist(diff_end, so3 = False) 
+
+
 
         # Select teacher input according to the phase
-        self.teacher_input = self.interm_robot_rot_ee_pose_r_lie_rel * torch.logical_not(self.interm_reached).unsqueeze(-1) + \
-                             self.robot_rot_ee_pose_r_lie_rel * torch.logical_and(self.interm_reached.unsqueeze(-1), torch.logical_not(self.grasp_reached).unsqueeze(-1)) + \
-                             self.end_robot_rot_ee_pose_r_lie_rel * self.grasp_reached.unsqueeze(-1)
+        self.teacher_input = self.interm_robot_rot_ee_pose_r_lie_rel2 * torch.logical_not(self.interm_reached).unsqueeze(-1) + \
+                             self.robot_rot_ee_pose_r_lie_rel2 * torch.logical_and(self.interm_reached.unsqueeze(-1), torch.logical_not(self.grasp_reached).unsqueeze(-1)) + \
+                             self.end_robot_rot_ee_pose_r_lie_rel2 * self.grasp_reached.unsqueeze(-1)
         
 
 
@@ -581,10 +697,16 @@ class RLManipulationDirect(DirectRLEnv):
         # diff_end = mat_diff(so3_end, so3_rob)
         # end_rel = log_gram_se3(diff_end)# , so3 = False)
         
-        obs = torch.cat((log_rob,
-                         log_tgt,
-                         log_end), dim = -1)
+        obs = torch.cat((self.robot_rot_ee_pose_r_lie_rel2,
+                         self.end_robot_rot_ee_pose_r_lie_rel2), dim = -1)
+
+        obs[:, :3]  /= 1.64      # TQ norel 0.851 # DQ+ norel # 1.0   # T+so3 norel: 3.2  # MAT norel: 3.127 # DQ norel: 2.42  # T+Q: 0.43 # DQ: 1.0 , T+SO3: 1.57 MATNEW: 1.64 # DQ+: 0.74
+        obs[:, 3:6] /= 0.43     # TQ norel 1.0   # DQ+ norel # 0.364 # T+so3 norel: 0.83 # MAT norel: 1.317 # DQ norel: 1.47  # T+Q: 1.0  # DQ:  1.0, T+SO3: 0.4 MATNEW: 0.43 # DQ+: 0.24
+
+        obs[:, 6:9]  /= 1.64      # TQ norel 0.851 # DQ+ norel # 1.0   # T+so3 norel: 3.2  # MAT norel: 3.127 # DQ norel: 2.42  # T+Q: 0.43 # DQ: 1.0 , T+SO3: 1.57 MATNEW: 1.64 # DQ+: 0.74
+        obs[:, 9:] /= 0.43     # TQ norel 1.0   # DQ+ norel # 0.364 # T+so3 norel: 0.83 # MAT norel: 1.317 # DQ norel: 1.47  # T+Q: 1.0  # DQ:  1.0, T+SO3: 0.4 MATNEW: 0.43 # DQ+: 0.24
         
+                
 
         # Builds the dictionary
         observations = {"policy": obs}
@@ -595,6 +717,28 @@ class RLManipulationDirect(DirectRLEnv):
 
         return observations
 
+
+    def compute_distance(self, pose_group, target_lab, convert_lab, convert_group, dist, log, diff):
+        pose_lab = convert_lab(pose_group)
+        
+        pose_se3 = convert_group(t = pose_lab[:, :3], r = pose_lab[:, 3:])
+        tgt_se3  = convert_group(t = target_lab[:, :3], r = target_lab[:, 3:])
+
+        # a = self.log_dist(self.diff_operator_dist(pose_se3, tgt_se3))
+
+        # self.max_obs_rot2 = max(self.max_obs_rot2, a[:, :3].max().item())
+        # self.max_obs_pos2 = max(self.max_obs_pos2, a[:, 3:].max().item())
+
+        # self.min_obs_rot2 = min(self.min_obs_rot2, a[:, :3].min().item())
+        # self.min_obs_pos2 = min(self.min_obs_pos2, a[:, 3:].min().item())
+
+        # print("MAX ROT: ", self.max_obs_rot2)
+        # print("MAX POS: ", self.max_obs_pos2)
+        # print("MIN ROT: ", self.min_obs_rot2)
+        # print("MIN POS: ", self.min_obs_pos2)
+        # print("-----------")
+
+        return dist(pose_se3, tgt_se3, log, diff)
 
     # Computes the reward of the transition --> Overrides method of DirectRLEnv
     def _get_rewards(self) -> torch.Tensor:
@@ -607,11 +751,26 @@ class RLManipulationDirect(DirectRLEnv):
         '''  
 
 
-        # --- Distance ---
-        dist = self.dist_function(self.pose_group_r, self.target_pose_r_group, self.log, self.diff_operator)    
-        interm_dist = self.dist_function(self.pose_group_r, self.interm_target_pose_r_group, self.log, self.diff_operator)    
-        end_dist = self.dist_function(self.pose_group_r, self.end_target_pose_r_group, self.log, self.diff_operator)    
-
+        # ---- Distance computation ----
+        if not self.cfg.se3_dist:
+            dist = self.dist_function(self.pose_group_r, self.target_pose_r_group, self.log, self.diff_operator)
+            interm_dist = self.dist_function(self.pose_group_r, self.interm_target_pose_r_group, self.log, self.diff_operator)    
+            end_dist = self.dist_function(self.pose_group_r, self.end_target_pose_r_group, self.log, self.diff_operator)    
+                                                                              
+        else:
+            
+            dist = self.compute_distance(self.pose_group_r, self.target_pose_r, self.convert_to_Lab, self.to_group_dist,
+                                         self.dist_function, self.log_dist, self.diff_operator)
+            
+            interm_dist = self.compute_distance(self.pose_group_r, self.end_target_pose_r, self.convert_to_Lab, self.to_group_dist,
+                                                     self.dist_function, self.log_dist, self.diff_operator)
+            
+            end_dist = self.compute_distance(self.pose_group_r, self.target_pose_r, self.convert_to_Lab, self.to_group_dist,
+                                                     self.dist_function, self.log_dist, self.diff_operator)
+            
+            
+        
+        
         # --- Contacts ---
         contacts_w = (self.contacts * self.cfg.contact_matrix).sum(-1)
         is_contact = contacts_w > 1.2
