@@ -191,11 +191,11 @@ class RLManipulationDirectCfg(DirectRLEnvCfg):
     marker_cfg: VisualizationMarkersCfg = VisualizationMarkersCfg(
         prim_path="/Visuals/myMarkers",
         markers={
-            # "target_point": sim_utils.UsdFileCfg(
-            #     usd_path=f"{ISAAC_NUCLEUS_DIR}/Props/UIElements/frame_prim.usd",
-            #     scale=(0.1, 0.1, 0.1),
-            #     visible = debug_markers
-            # ),
+            "target_point": sim_utils.UsdFileCfg(
+                usd_path=f"{ISAAC_NUCLEUS_DIR}/Props/UIElements/frame_prim.usd",
+                scale=(0.1, 0.1, 0.1),
+                visible = debug_markers
+            ),
             "interm_point": sim_utils.UsdFileCfg(
                 usd_path=f"{ISAAC_NUCLEUS_DIR}/Props/UIElements/frame_prim.usd",
                 scale=(0.1, 0.1, 0.1),
@@ -206,6 +206,11 @@ class RLManipulationDirectCfg(DirectRLEnvCfg):
                 scale=(0.1, 0.1, 0.1),
                 visible = debug_markers
             ),
+            "interm_point3": sim_utils.UsdFileCfg(
+                    usd_path=f"{ISAAC_NUCLEUS_DIR}/Props/UIElements/frame_prim.usd",
+                    scale=(0.1, 0.1, 0.1),
+                    visible = debug_markers
+                ),
         }
     )
     # VisualizationMarkersCfg: A class to configure a VisualizationMarkers.
