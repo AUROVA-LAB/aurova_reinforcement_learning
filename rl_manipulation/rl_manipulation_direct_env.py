@@ -484,13 +484,13 @@ class RLManipulationDirect(DirectRLEnv):
         # Updates poses in simulation
         self.scene.extras["markers"].visualize(translations = torch.cat((
                                                                          self.debug_robot_ee_pose_w[:, :3],
-                                                                        #  self.debug_target_pose_w[:, :3],
-                                                                        #  self.debug_end_pose_w[:, :3],
+                                                                         self.debug_target_pose_w[:, :3],
+                                                                         self.debug_end_pose_w[:, :3],
                                                                          self.debug_interm_pose_w[:, :3])), 
                                                 orientations = torch.cat((
                                                                           self.debug_robot_ee_pose_w[:, 3:], 
-                                                                        #   self.debug_target_pose_w[:, 3:],
-                                                                        #   self.debug_end_pose_w[:, 3:],
+                                                                          self.debug_target_pose_w[:, 3:],
+                                                                          self.debug_end_pose_w[:, 3:],
                                                                           self.debug_interm_pose_w[:, 3:]),), 
                                                 marker_indices=marker_indices)
 
@@ -785,7 +785,7 @@ class RLManipulationDirect(DirectRLEnv):
         # Reward for each phase
         reward = (torch.logical_not(self.target_reached) * (self.g_action < 0.0)).float()        
         reward += (torch.logical_and(self.target_reached, torch.logical_not(self.end_reached)) * (self.g_action > 0.0)).float()
-        reward += contacts_w * self.target_reached
+        reward += contacts_w * self.target_reached * torch.logical_not(self.end_reached)
         reward += (self.end_reached * (self.g_action < 0.0)).float()
         reward += (self.end2_reached * self.cfg.bonus_tgt_reached).float()
 
