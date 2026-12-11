@@ -378,8 +378,8 @@ class RLManipulationDirect(DirectRLEnv):
         # Separate the robot action from the gripper action        
         grip_action = actions[:, -1]
         self.g_action = grip_action.squeeze(-1)
-        # actions = self.teacher_action
-        actions = actions[:, :-1].clone()
+        actions = self.teacher_action
+        # actions = actions[:, :-1].clone()
 
         # COMENTADO 1
         # Perform increment in the algebra and exponential map -> (plus operator)
@@ -772,7 +772,7 @@ class RLManipulationDirect(DirectRLEnv):
         is_contact = contacts_w > 1.2
 
         # Action difference between teacher and student
-        diff_actions = (2*(self.teacher_action == self.student_action) - 1).sum(-1) / 6  
+        # diff_actions = (2*(self.teacher_action == self.student_action) - 1).sum(-1) / 6  
 
         # Target reached flag
         self.interm_reached = torch.logical_or(interm_dist < self.cfg.interm_distance_thres, self.interm_reached)
@@ -790,7 +790,7 @@ class RLManipulationDirect(DirectRLEnv):
         reward += (self.end_reached * (self.g_action < 0.0)).float()
         reward += (self.end2_reached * self.cfg.bonus_tgt_reached).float()
 
-        reward += diff_actions
+        # reward += diff_actions
 
         # Negative reward if the phase fails
         reward[reward == 0.0] = 0.1
