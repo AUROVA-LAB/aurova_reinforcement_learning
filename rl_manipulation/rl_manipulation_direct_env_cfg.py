@@ -63,7 +63,8 @@ class RLManipulationDirectCfg(DirectRLEnvCfg):
     models = [["2025-05-06_18-49-55/model", "2025-12-12_10-04-45/model", "2025-05-06_18-49-55/model"],
               ["2026-11-19_07-59-53/model"],
               ["2026-11-18_17-37-10/model", "2025-05-06_18-49-55/model", "2025-05-06_18-49-55/model"],
-              ["2025-05-06_18-49-55/model", "2026-11-16_09-54-17/model", "2026-11-18_12-43-03/model"]]
+              ["2025-05-06_18-49-55/model", "2026-11-18_12-43-03/model"]]
+                                    # "2026-11-16_09-54-17/model" -> SE3
 
     # --- Mapping configuration ---
     DQ = 0
@@ -101,7 +102,7 @@ class RLManipulationDirectCfg(DirectRLEnvCfg):
 
     # --- Action / observation space ---
     observation_space = 6+6       # Number of observations per environment (overridden)
-    action_space = gym.spaces.Box(-1.0, 1.0, (6+1,), dtype=np.float32)             # Number of actions per environment (overridden)
+    action_space = gym.spaces.Box(-1.0, 1.0, (1,), dtype=np.float32)             # Number of actions per environment (overridden)
     state_space = observation_space
 
     num_envs = 1                # Number of environments by default (overriden)

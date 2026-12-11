@@ -404,7 +404,7 @@ class RLManipulationDirect(DirectRLEnv):
 
         # COMENTADO 4
         # self.saved_actions.append(actions)
-        action_pose = self.exp_dist(actions, so3=False, compensate=False)
+        action_pose = self.exp_dist(actions, so3=True, compensate=False)
 
         # action_pose.view(-1,4,4)[:, :3, 3] /= 2.5
         
@@ -637,13 +637,13 @@ class RLManipulationDirect(DirectRLEnv):
 
         # Transform to the Lie algebra
         diff = self.diff_operator_dist(target_group_se3, pose_group_se3)
-        self.robot_rot_ee_pose_r_lie_rel2 = self.log_dist(diff, so3 = False)
+        self.robot_rot_ee_pose_r_lie_rel2 = self.log_dist(diff, so3 = True)
 
         diff_interm = self.diff_operator_dist(interm_group_se3, pose_group_se3)
-        self.interm_robot_rot_ee_pose_r_lie_rel2 = self.log_dist(diff_interm, so3 = False)
+        self.interm_robot_rot_ee_pose_r_lie_rel2 = self.log_dist(diff_interm, so3 = True)
 
         diff_end = self.diff_operator_dist(end_group_se3, pose_group_se3)
-        self.end_robot_rot_ee_pose_r_lie_rel2 = self.log_dist(diff_end, so3 = False) 
+        self.end_robot_rot_ee_pose_r_lie_rel2 = self.log_dist(diff_end, so3 = True) 
 
 
 
