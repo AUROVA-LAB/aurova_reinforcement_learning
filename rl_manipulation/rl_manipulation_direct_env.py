@@ -131,7 +131,7 @@ class RLManipulationDirect(DirectRLEnv):
         identities = [[1,0.0,0.0,0.0,0.0,0.0,0.0,0.0],
                       [0.0, 0.0, 0.0,   0.0, 0.0, 0.0],
                       [0.0, 0.0, 0.0,   1.0, 0.0, 0.0, 0.0],
-                      [1.0, 0.0, 0.0, 0.0,   0.0, 1.0, 0.0, 0.0,   0.0, 0.0, 1.0, 0.0,   0.0, 0.0, 0.0, 1.0]]
+                      [1.0, 0.0, 0.0, 0.0,   0.0, 1.0, 0.0, 0.0,   0.0, 0.0, 1.0, 0.0,   0.0, 0.0, 0.0, 0.0]]
         
         # Normaliaztion functions
         normalizes = [dq_normalize, euler_normalize, norm_quat, norm_mat]
@@ -706,7 +706,7 @@ class RLManipulationDirect(DirectRLEnv):
         self.actions_ee = actions
 
         # Clamp actions
-        if self.cfg.representation == self.cfg.MAT and self.cfg.mapping == 0:
+        if self.cfg.representation == self.cfg.MAT and (self.cfg.mapping == 0 or self.cfg.mapping == 2):
             actions[:, :3] = torch.clamp(actions[:, :3], -self.cfg.action_scaling[0], self.cfg.action_scaling[0])
             actions[:, 4:7] = torch.clamp(actions[:, 4:7], -self.cfg.action_scaling[0], self.cfg.action_scaling[0])
             actions[:, 8:11] = torch.clamp(actions[:, 8:11], -self.cfg.action_scaling[0], self.cfg.action_scaling[0])
@@ -782,12 +782,12 @@ class RLManipulationDirect(DirectRLEnv):
         # action_pose_lab = self.convert_to_Lab(action_pose)
 
         # COMENTADO 3
-        actions += self.identity
-        action_pose = self.exp(actions)
-        action_pose = self.normalize(action_pose)
-        action_pose = self.mul_operator(self.pose_group_r, action_pose)
-        action_pose = self.normalize(action_pose)
-        action_pose_lab = self.convert_to_Lab(action_pose)
+        # actions += self.identity
+        # action_pose = self.exp(actions)
+        # action_pose = self.normalize(action_pose)
+        # action_pose = self.mul_operator(self.pose_group_r, action_pose)
+        # action_pose = self.normalize(action_pose)
+        # action_pose_lab = self.convert_to_Lab(action_pose)
 
 
         # COMENTADO 4
@@ -800,6 +800,21 @@ class RLManipulationDirect(DirectRLEnv):
         # action_pose = self.mul_operator_dist(self.to_group_dist(t = pose_lab[:, :3], r = pose_lab[:, 3:]), action_pose)
         # action_pose = self.normalize_dist(action_pose)
         # action_pose_lab = self.convert_to_Lab_dist(action_pose)
+
+
+        # COMENTADO 5
+        print(actions)
+        actions = self.exp(actions)
+        print(torch.round(actions.view(-1, 4, 4), decimals=3))
+        actions = self._preprocess_actions(actions)
+        print(torch.round(actions.view(-1, 4, 4), decimals=3))
+        actions += self.identity
+        print(torch.round(actions.view(-1, 4, 4), decimals=3))
+        
+        action_pose = self.normalize(actions)
+        action_pose = self.mul_operator(self.pose_group_r, action_pose)
+        action_pose = self.normalize(action_pose)
+        action_pose_lab = self.convert_to_Lab(action_pose)
         
 
         # Set the command for the IKDifferentialController
@@ -826,7 +841,8 @@ class RLManipulationDirect(DirectRLEnv):
         '''
 
         # Preprocessing actions
-        actions = self._preprocess_actions(actions)
+        if not (self.cfg.representation == self.cfg.MAT and (self.cfg.mapping == 0 or self.cfg.mapping == 2)):
+            actions = self._preprocess_actions(actions)
 
         # Obtains the increments and the poses
         self.perform_increment(actions = actions)
