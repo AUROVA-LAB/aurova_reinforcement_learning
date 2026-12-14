@@ -803,14 +803,10 @@ class RLManipulationDirect(DirectRLEnv):
 
 
         # COMENTADO 5
-        print(actions)
         actions = self.exp(actions)
-        print(torch.round(actions.view(-1, 4, 4), decimals=3))
         actions = self._preprocess_actions(actions)
-        print(torch.round(actions.view(-1, 4, 4), decimals=3))
         actions += self.identity
-        print(torch.round(actions.view(-1, 4, 4), decimals=3))
-        
+
         action_pose = self.normalize(actions)
         action_pose = self.mul_operator(self.pose_group_r, action_pose)
         action_pose = self.normalize(action_pose)
@@ -912,7 +908,7 @@ class RLManipulationDirect(DirectRLEnv):
         # Transform to the Lie algebra
         self.robot_rot_ee_pose_r_lie = self.log(self.pose_group_r)
         diff = self.diff_operator_dist(target_group_se3, pose_group_se3)
-        self.robot_rot_ee_pose_r_lie_rel = self.log_dist(diff, so3 = True)
+        self.robot_rot_ee_pose_r_lie_rel = self.log_dist(diff, so3 = False)
 
 
         diff = self.diff_operator(self.target_pose_r_group, self.pose_group_r)
@@ -954,6 +950,11 @@ class RLManipulationDirect(DirectRLEnv):
 
         # obs[:, 7:10] /= 0.7      # TQ norel: 0.7  # MAT norel:3.127  # T+so3: 3.1  # DQ: 1.0
         # obs[:, 10:]  /= 1.0    # TQ norel: 1.0  # MAT norel:1.167  # T+so3: 0.7  # DQ: 0.43
+
+        obs = obs.view(-1, 3, 3)
+        obs[:, :, -1] /= 0.768
+        obs = obs.view(-1, 9)
+
 
         # self.max_obs_rot = max(self.max_obs_rot, obs[:, :4].max().item())
         # self.max_obs_pos = max(self.max_obs_pos, obs[:, 4:].max().item())
