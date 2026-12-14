@@ -792,25 +792,25 @@ class RLManipulationDirect(DirectRLEnv):
 
         # COMENTADO 4
         # self.saved_actions.append(actions)
-        # action_pose = self.exp_dist(actions, so3=False, compensate=True)
+        action_pose = self.exp_dist(actions, so3=True, compensate=False)
 
         # action_pose.view(-1,4,4)[:, :3, 3] /= 2.5
         
-        # pose_lab = self.convert_to_Lab(self.pose_group_r)
-        # action_pose = self.mul_operator_dist(self.to_group_dist(t = pose_lab[:, :3], r = pose_lab[:, 3:]), action_pose)
-        # action_pose = self.normalize_dist(action_pose)
-        # action_pose_lab = self.convert_to_Lab_dist(action_pose)
+        pose_lab = self.convert_to_Lab(self.pose_group_r)
+        action_pose = self.mul_operator_dist(self.to_group_dist(t = pose_lab[:, :3], r = pose_lab[:, 3:]), action_pose)
+        action_pose = self.normalize_dist(action_pose)
+        action_pose_lab = self.convert_to_Lab_dist(action_pose)
 
 
         # COMENTADO 5
-        actions = self.exp(actions)
-        actions = self._preprocess_actions(actions)
-        actions += self.identity
+        # actions = self.exp(actions)
+        # actions = self._preprocess_actions(actions)
+        # actions += self.identity
 
-        action_pose = self.normalize(actions)
-        action_pose = self.mul_operator(self.pose_group_r, action_pose)
-        action_pose = self.normalize(action_pose)
-        action_pose_lab = self.convert_to_Lab(action_pose)
+        # action_pose = self.normalize(actions)
+        # action_pose = self.mul_operator(self.pose_group_r, action_pose)
+        # action_pose = self.normalize(action_pose)
+        # action_pose_lab = self.convert_to_Lab(action_pose)
         
 
         # Set the command for the IKDifferentialController
@@ -945,15 +945,15 @@ class RLManipulationDirect(DirectRLEnv):
 
                 
         # obs = copy.deepcopy(torch.cat((self.robot_rot_ee_pose_r_lie, self.target_pose_r_lie), dim = -1))
-        obs[:, :3] /= 1.0      # TQ norel 0.851 # DQ+ norel # 1.0   # T+so3 norel: 3.2  # MAT norel: 3.127 # DQ norel: 2.42  # T+Q: 0.43 # DQ: 1.0 , T+SO3: 1.57 MATNEW: 1.64 # DQ+: 0.74
-        obs[:, 3:] /= 1.0      # TQ norel 1.0   # DQ+ norel # 0.364 # T+so3 norel: 0.83 # MAT norel: 1.317 # DQ norel: 1.47  # T+Q: 1.0  # DQ:  1.0, T+SO3: 0.4 MATNEW: 0.43 # DQ+: 0.24
+        obs[:, :3] /= 1.64      # TQ norel 0.851 # DQ+ norel # 1.0   # T+so3 norel: 3.2  # MAT norel: 3.127 # DQ norel: 2.42  # T+Q: 0.43 # DQ: 1.0 , T+SO3: 1.57 MATNEW: 1.64 # DQ+: 0.74
+        obs[:, 3:] /= 0.43      # TQ norel 1.0   # DQ+ norel # 0.364 # T+so3 norel: 0.83 # MAT norel: 1.317 # DQ norel: 1.47  # T+Q: 1.0  # DQ:  1.0, T+SO3: 0.4 MATNEW: 0.43 # DQ+: 0.24
 
         # obs[:, 7:10] /= 0.7      # TQ norel: 0.7  # MAT norel:3.127  # T+so3: 3.1  # DQ: 1.0
         # obs[:, 10:]  /= 1.0    # TQ norel: 1.0  # MAT norel:1.167  # T+so3: 0.7  # DQ: 0.43
 
-        obs = obs.view(-1, 3, 3)
-        obs[:, :, -1] /= 0.768
-        obs = obs.view(-1, 9)
+        # obs = obs.view(-1, 3, 3)
+        # obs[:, :, -1] /= 0.768
+        # obs = obs.view(-1, 9)
 
 
         # self.max_obs_rot = max(self.max_obs_rot, obs[:, :4].max().item())
