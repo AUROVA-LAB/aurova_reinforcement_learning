@@ -298,7 +298,7 @@ class RLManipulationDirect(DirectRLEnv):
 
 
     # Method to preprocess the actions so they have a proper format
-    def _preprocess_actions(self, actions: torch.Tensor, gripper = True) -> torch.Tensor:
+    def _preprocess_actions(self, actions: torch.Tensor, gripper = True, aux=False) -> torch.Tensor:
         '''
         In:
             - actions - torch.Tensor (N, m): incremental actions in the Lie algebra
@@ -309,15 +309,21 @@ class RLManipulationDirect(DirectRLEnv):
 
         # Clamp actions
         # Clamp actions
-        if not gripper:
-            if self.cfg.representation == self.cfg.MAT and (self.cfg.mapping == 0 or self.cfg.mapping == 2):
-                actions[:, :3] = torch.clamp(actions[:, :3], -self.cfg.action_scaling[0], self.cfg.action_scaling[0])
-                actions[:, 4:7] = torch.clamp(actions[:, 4:7], -self.cfg.action_scaling[0], self.cfg.action_scaling[0])
-                actions[:, 8:11] = torch.clamp(actions[:, 8:11], -self.cfg.action_scaling[0], self.cfg.action_scaling[0])
+        # if not gripper:
+        if aux:
+            actions[:, :3] = torch.clamp(actions[:, :3], -self.cfg.action_scaling[0], self.cfg.action_scaling[0])
+            actions[:, 3:] = torch.clamp(actions[:, 3:], -self.cfg.action_scaling[1], self.cfg.action_scaling[1])
 
-                actions[:, 3] = torch.clamp(actions[:,3], -self.cfg.action_scaling[1], self.cfg.action_scaling[1])
-                actions[:, 7] = torch.clamp(actions[:, 7], -self.cfg.action_scaling[1], self.cfg.action_scaling[1])
-                actions[:, 11] = torch.clamp(actions[:, 11], -self.cfg.action_scaling[1], self.cfg.action_scaling[1])
+            return actions
+        
+        if self.cfg.representation == self.cfg.MAT and (self.cfg.mapping == 0 or self.cfg.mapping == 2):
+            actions[:, :3] = torch.clamp(actions[:, :3], -self.cfg.action_scaling[0], self.cfg.action_scaling[0])
+            actions[:, 4:7] = torch.clamp(actions[:, 4:7], -self.cfg.action_scaling[0], self.cfg.action_scaling[0])
+            actions[:, 8:11] = torch.clamp(actions[:, 8:11], -self.cfg.action_scaling[0], self.cfg.action_scaling[0])
+
+            actions[:, 3] = torch.clamp(actions[:,3], -self.cfg.action_scaling[1], self.cfg.action_scaling[1])
+            actions[:, 7] = torch.clamp(actions[:, 7], -self.cfg.action_scaling[1], self.cfg.action_scaling[1])
+            actions[:, 11] = torch.clamp(actions[:, 11], -self.cfg.action_scaling[1], self.cfg.action_scaling[1])
             
        
 
@@ -408,24 +414,24 @@ class RLManipulationDirect(DirectRLEnv):
 
         # COMENTADO 4
         # # self.saved_actions.append(actions)
-        # action_pose = self.exp_dist(actions, so3=True, compensate=False)
+        action_pose = self.exp_dist(actions, so3=True, compensate=False)
 
-        # # action_pose.view(-1,4,4)[:, :3, 3] /= 2.5
+        # action_pose.view(-1,4,4)[:, :3, 3] /= 2.5
         
-        # pose_lab = self.convert_to_Lab(self.pose_group_r)
-        # action_pose = self.mul_operator_dist(self.to_group_dist(t = pose_lab[:, :3], r = pose_lab[:, 3:]), action_pose)
-        # action_pose = self.normalize_dist(action_pose)
-        # action_pose_lab = self.convert_to_Lab_dist(action_pose)
+        pose_lab = self.convert_to_Lab(self.pose_group_r)
+        action_pose = self.mul_operator_dist(self.to_group_dist(t = pose_lab[:, :3], r = pose_lab[:, 3:]), action_pose)
+        action_pose = self.normalize_dist(action_pose)
+        action_pose_lab = self.convert_to_Lab_dist(action_pose)
 
         # COMENTADO 5
-        actions = self.exp(actions)
-        actions = self._preprocess_actions(actions, gripper=False)
-        actions += self.identity
+        # actions = self.exp(actions)
+        # actions = self._preprocess_actions(actions, gripper=False)
+        # actions += self.identity
 
-        action_pose = self.normalize(actions)
-        action_pose = self.mul_operator(self.pose_group_r, action_pose)
-        action_pose = self.normalize(action_pose)
-        action_pose_lab = self.convert_to_Lab(action_pose)
+        # action_pose = self.normalize(actions)
+        # action_pose = self.mul_operator(self.pose_group_r, action_pose)
+        # action_pose = self.normalize(action_pose)
+        # action_pose_lab = self.convert_to_Lab(action_pose)
         
 
         # Set the command for the IKDifferentialController
@@ -462,17 +468,17 @@ class RLManipulationDirect(DirectRLEnv):
         
         # Obtain theacher action
         obs = copy.deepcopy(self.teacher_input)
-        # obs[:, :3] /= 1.64       # TQ norel 0.851 # DQ+ norel # 1.0   # T+so3 norel: 3.2  # MAT norel: 3.127 # DQ norel: 2.42  # T+Q: 0.43 # DQ: 1.0 , T+SO3: 1.57 MATNEW: 1.64 # DQ+: 0.74
-        # obs[:, 3:6] /= 0.43      # TQ norel 1.0   # DQ+ norel # 0.364 # T+so3 norel: 0.83 # MAT norel: 1.317 # DQ norel: 1.47  # T+Q: 1.0  # DQ:  1.0, T+SO3: 0.4 MATNEW: 0.43 # DQ+: 0.24
-        obs = obs[:, :9].view(-1, 3, 3)
-        obs[:, :, -1] /= 0.768
-        obs = obs.view(-1, 9)
+        obs[:, :3] /= 1.64       # TQ norel 0.851 # DQ+ norel # 1.0   # T+so3 norel: 3.2  # MAT norel: 3.127 # DQ norel: 2.42  # T+Q: 0.43 # DQ: 1.0 , T+SO3: 1.57 MATNEW: 1.64 # DQ+: 0.74
+        obs[:, 3:6] /= 0.43      # TQ norel 1.0   # DQ+ norel # 0.364 # T+so3 norel: 0.83 # MAT norel: 1.317 # DQ norel: 1.47  # T+Q: 1.0  # DQ:  1.0, T+SO3: 0.4 MATNEW: 0.43 # DQ+: 0.24
+        # obs = obs[:, :9].view(-1, 3, 3)
+        # obs[:, :, -1] /= 0.768
+        # obs = obs.view(-1, 9)
                 
         self.teacher_action = torch.tensor(self.teacher_model.predict(obs.cpu().numpy(), deterministic = True)[0]).to(self.device)
-        # self.teacher_action = self._preprocess_actions(self.teacher_action, gripper = False)
+        self.teacher_action = self._preprocess_actions(self.teacher_action, gripper = False, aux=True)
         
         # Preprocessing actions
-        actions = self._preprocess_actions(actions)
+        actions = self._preprocess_actions(actions, aux=True)
         self.student_action = actions[:, :-1].clone()
         
         # Obtains the increments and the poses
@@ -664,9 +670,9 @@ class RLManipulationDirect(DirectRLEnv):
 
 
         # Select teacher input according to the phase
-        self.teacher_input = self.interm_robot_rot_ee_pose_r_lie_rel * torch.logical_not(self.interm_reached).unsqueeze(-1) + \
-                             self.robot_rot_ee_pose_r_lie_rel * torch.logical_and(self.interm_reached.unsqueeze(-1), torch.logical_not(self.grasp_reached).unsqueeze(-1)) + \
-                             self.end_robot_rot_ee_pose_r_lie_rel * self.grasp_reached.unsqueeze(-1)
+        self.teacher_input = self.interm_robot_rot_ee_pose_r_lie_rel2 * torch.logical_not(self.interm_reached).unsqueeze(-1) + \
+                             self.robot_rot_ee_pose_r_lie_rel2 * torch.logical_and(self.interm_reached.unsqueeze(-1), torch.logical_not(self.grasp_reached).unsqueeze(-1)) + \
+                             self.end_robot_rot_ee_pose_r_lie_rel2 * self.grasp_reached.unsqueeze(-1)
         
 
 
