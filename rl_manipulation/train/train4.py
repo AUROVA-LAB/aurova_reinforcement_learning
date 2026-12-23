@@ -127,14 +127,29 @@ import struct
 # listener.start()  # ✅ No bloquea
 
 
+# def recv_all(sock, size):
+#     data = b""
+#     while len(data) < size:
+#         packet = sock.recv(4096)
+#         if not packet:
+#             return None
+#         data += packet
+#     return data
+
 def recv_all(sock, size):
     data = b""
+
     while len(data) < size:
-        packet = sock.recv(4096)
+        packet = sock.recv(min(4096, size - len(data)))
+
         if not packet:
             return None
+
         data += packet
+
     return data
+
+
 
 def receive_tensor(conn):
     size_data = recv_all(conn, 4)
@@ -299,23 +314,25 @@ def main(env_cfg: ManagerBasedRLEnvCfg | DirectRLEnvCfg | DirectMARLEnvCfg, agen
 
         teacher_path = "/workspace/isaaclab/source/isaaclab_tasks/isaaclab_tasks/manager_based/aurova_reinforcement_learning/rl_manipulation/train/logs/sb3/Isaac-RL-Manipulation-Direct-reach-v0"
 
-        # Pretrained model
-        model = PPO.load(os.path.join(teacher_path, "2026-03-25_16-05-05/model_56320000_steps.zip")) # --> DQ PP
-        # model = PPO.load(os.path.join(teacher_path, "2026-03-25_15-00-18/model_15360000_steps.zip")) # --> SO3 PP 
-        # model = PPO.load(os.path.join(teacher_path, "2026-03-26_15-38-07/model.zip")) # --> SE3 PP 
-        # model = PPO.load(os.path.join(teacher_path, "2026-03-26_16-50-13/model.zip")) # --> TQ PP 
+        # Pretrained model GRIPPER
+        model = PPO.load(os.path.join(teacher_path, "2026-12-10_14-28-30/model.zip")) # SE3
+        model = PPO.load(os.path.join(teacher_path, "2026-12-11_13-47-01/model.zip")) # TSO3
+
+        # model = PPO.load(os.path.join(teacher_path, "2026-03-25_15-00-18/model_15360000_steps.zip"))
+        # model = PPO.load(os.path.join(teacher_path, "2026-03-26_15-38-07/model.zip"))
+        # model = PPO.load(os.path.join(teacher_path, "2026-03-26_16-50-13/model.zip"))
         model.policy.eval()
 
-        # Pretrained model
-        model_traj= PPO.load(os.path.join(teacher_path, "2025-12-12_10-04-45/model.zip")) # --> DQ reach teacher
-        # model_traj = PPO.load(os.path.join(teacher_path, "2026-02-12_13-07-48/model.zip")) # --> SO3 reach teacher
-        # model_traj = PPO.load(os.path.join(teacher_path, "2026-03-16_10-47-19/model.zip")) # --> SE3 reach teacher -> 
-        #                                                                      # TODO: poner el modelo SE3 correcto, no es el model pq colapsó 
-        # model_traj = PPO.load(os.path.join(teacher_path, "2026-03-27_12-37-52/model.zip")) # --> TQ reach teacher -> 
+        # Pretrained model TRAJECTORY
+        model_traj= PPO.load(os.path.join(teacher_path, "2026-11-16_09-54-17/model.zip")) # SE3
+        model_traj= PPO.load(os.path.join(teacher_path, "2026-11-18_12-43-03/model.zip")) # TSO3
+        # model_traj = PPO.load(os.path.join(teacher_path, "2026-02-12_13-07-48/model.zip"))
+        # model_traj = PPO.load(os.path.join(teacher_path, "2026-03-16_10-47-19/model.zip"))
+        # model_traj = PPO.load(os.path.join(teacher_path, "2026-03-27_12-37-52/model.zip"))
         model_traj.policy.eval()
 
         HOST = '0.0.0.0'
-        PORT = 5014
+        PORT = 5015
 
         
         with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
