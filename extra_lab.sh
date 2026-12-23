@@ -1,3 +1,13 @@
+SITE_PACKAGES="/workspace/isaaclab/_isaac_sim/kit/python/lib/python3.11/site-packages"
+BACKUP=$(mktemp -d /tmp/isaac-pip-backup.XXXXXX)
+mv "$SITE_PACKAGES/pip" "$BACKUP/"
+for f in "$SITE_PACKAGES"/pip-*.dist-info; do
+    [ -e "$f" ] && mv "$f" "$BACKUP/"
+done
+
+./isaaclab.sh -p -m ensurepip --upgrade --default-pip
+
+
 ./isaaclab.sh -p -m pip install -e source/isaaclab
 ./isaaclab.sh -p -m pip install --no-build-isolation -e source/isaaclab
 ./isaaclab.sh -p -m pip install --upgrade --force-reinstall setuptools wheel pip
