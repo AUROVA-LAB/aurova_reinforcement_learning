@@ -791,26 +791,26 @@ class RLManipulationDirect(DirectRLEnv):
 
 
         # COMENTADO 4
-        # self.saved_actions.append(actions)
-        action_pose = self.exp_dist(actions, so3=True, compensate=False)
+        # # self.saved_actions.append(actions)
+        # action_pose = self.exp_dist(actions, so3=True, compensate=False)
 
-        # action_pose.view(-1,4,4)[:, :3, 3] /= 2.5
+        # # action_pose.view(-1,4,4)[:, :3, 3] /= 2.5
         
-        pose_lab = self.convert_to_Lab(self.pose_group_r)
-        action_pose = self.mul_operator_dist(self.to_group_dist(t = pose_lab[:, :3], r = pose_lab[:, 3:]), action_pose)
-        action_pose = self.normalize_dist(action_pose)
-        action_pose_lab = self.convert_to_Lab_dist(action_pose)
+        # pose_lab = self.convert_to_Lab(self.pose_group_r)
+        # action_pose = self.mul_operator_dist(self.to_group_dist(t = pose_lab[:, :3], r = pose_lab[:, 3:]), action_pose)
+        # action_pose = self.normalize_dist(action_pose)
+        # action_pose_lab = self.convert_to_Lab_dist(action_pose)
 
 
         # COMENTADO 5
-        # actions = self.exp(actions)
-        # actions = self._preprocess_actions(actions)
-        # actions += self.identity
+        actions = self.exp(actions)
+        actions = self._preprocess_actions(actions)
+        actions += self.identity
 
-        # action_pose = self.normalize(actions)
-        # action_pose = self.mul_operator(self.pose_group_r, action_pose)
-        # action_pose = self.normalize(action_pose)
-        # action_pose_lab = self.convert_to_Lab(action_pose)
+        action_pose = self.normalize(actions)
+        action_pose = self.mul_operator(self.pose_group_r, action_pose)
+        action_pose = self.normalize(action_pose)
+        action_pose_lab = self.convert_to_Lab(action_pose)
         
 
         # Set the command for the IKDifferentialController
@@ -837,8 +837,8 @@ class RLManipulationDirect(DirectRLEnv):
         '''
 
         # Preprocessing actions
-        if not (self.cfg.representation == self.cfg.MAT and (self.cfg.mapping == 0 or self.cfg.mapping == 2)):
-            actions = self._preprocess_actions(actions)
+        # if not (self.cfg.representation == self.cfg.MAT and (self.cfg.mapping == 0 or self.cfg.mapping == 2)):
+        #     actions = self._preprocess_actions(actions)
 
         # Obtains the increments and the poses
         self.perform_increment(actions = actions)
@@ -935,25 +935,26 @@ class RLManipulationDirect(DirectRLEnv):
         # Updates the poses of the robot's end effector and the object so they match
         self.update_new_poses()
 
-        target_lie = self.log(self.target_pose_r_group, so3 = True)
+        # target_lie = self.log(self.target_pose_r_group, so3 = True)
+        target_lie = self.log(self.target_pose_r_group)
         
         # Builds the tensor with all the observations in a single row tensor (N, m)
         # obs = copy.deepcopy(self.robot_rot_ee_pose_r_lie_rel.round(decimals = 3))
         # obs = copy.deepcopy(self.robot_rot_ee_pose_r_lie_rel2.round(decimals = 3))
         obs = copy.deepcopy(torch.cat((self.robot_rot_ee_pose_r_lie, 
                                        target_lie,
-                                       self.robot_rot_ee_pose_r_lie_rel), dim = -1).round(decimals=3))
+                                       self.robot_rot_ee_pose_r_lie_rel2), dim = -1).round(decimals=3))
 
                 
         # obs = copy.deepcopy(torch.cat((self.robot_rot_ee_pose_r_lie, self.target_pose_r_lie), dim = -1))
-        obs[:, 12:12+3] /= 1.64    # TQ norel 0.851 # DQ+ norel # 1.0   # T+so3 norel: 3.2  # MAT norel: 3.127 # DQ norel: 2.42  # T+Q: 0.43 # DQ: 1.0 , T+SO3: 1.57 MATNEW: 1.64 # DQ+: 0.74
-        obs[:, 12+3:] /= 0.43      # TQ norel 1.0   # DQ+ norel # 0.364 # T+so3 norel: 0.83 # MAT norel: 1.317 # DQ norel: 1.47  # T+Q: 1.0  # DQ:  1.0, T+SO3: 0.4 MATNEW: 0.43 # DQ+: 0.24
+        obs[:, 16:20] /= 1.0    # TQ norel 0.851 # DQ+ norel # 1.0   # T+so3 norel: 3.2  # MAT norel: 3.127 # DQ norel: 2.42  # T+Q: 0.43 # DQ: 1.0 , T+SO3: 1.57 MATNEW: 1.64 # DQ+: 0.74
+        obs[:, 20:] /= 1.0      # TQ norel 1.0   # DQ+ norel # 0.364 # T+so3 norel: 0.83 # MAT norel: 1.317 # DQ norel: 1.47  # T+Q: 1.0  # DQ:  1.0, T+SO3: 0.4 MATNEW: 0.43 # DQ+: 0.24
 
-        obs[:, 6:9] /= 3.1        # TQ norel: 0.7  # MAT norel:3.127  # T+so3: 3.1  # DQ: 1.0
-        obs[:, 9:12]  /= 1.167    # TQ norel: 1.0  # MAT norel:1.167  # T+so3: 0.7  # DQ: 0.43
+        obs[:, 8:12] /= 1.0        # TQ norel: 0.7  # MAT norel:3.127  # T+so3: 3.1  # DQ: 1.0
+        obs[:, 12:16]  /= 0.43    # TQ norel: 1.0  # MAT norel:1.167  # T+so3: 0.7  # DQ: 0.43
 
-        obs[:, :3] /= 3.2        # TQ norel: 0.7  # MAT norel:3.127  # T+so3: 3.1  # DQ: 1.0
-        obs[:, 3:6]  /= 0.83     # TQ norel: 1.0  # MAT norel:1.167  # T+so3: 0.7  # DQ: 0.43
+        obs[:, :4] /= 1.0        
+        obs[:, 4:8]  /= 0.364     
         
 
         # obs = obs.view(-1, 3, 3)
