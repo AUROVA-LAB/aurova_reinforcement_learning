@@ -42,7 +42,7 @@ class RLManipulationDirectCfg(DirectRLEnvCfg):
     # Size of the Lie algebra
     sizes = [[8, 6, 7, 16], [6]*4]
     
-    representation = QUAT
+    representation = EULER
     mapping = 0
     size = sizes[int(mapping != 0)][representation]
     size_group = sizes[0][representation]
@@ -57,7 +57,7 @@ class RLManipulationDirectCfg(DirectRLEnvCfg):
     #             [[0.01,  0.005], [0.01,  0.005], [0.01, 0.005]]]
 
     scalings = [[[0.008, 0.0015], [0.01, 0.005], [0.00738, 0.00833]],
-                [[0.00626, 0.01095]],
+                [[0.00738, 0.021095]],
                 [[0.0065, 0.006], [0.006, 0.03], [0.007, 0.015], [0.007, 0.015]],
                 [[	0.01555, 0.00605], [0.01573, 0.00658], [0.01379, 0.00679]]]
                                         # SE3 = T+SO3 -> *3.5 o 5.3
@@ -72,8 +72,8 @@ class RLManipulationDirectCfg(DirectRLEnvCfg):
 
 
     # --- Action / observation space ---
-    action_space = gym.spaces.Box(-1.0, 1.0, (7,), dtype=np.float32)             # Number of actions per environment (overridden)
-    observation_space = 7*3       # Number of observations per environment (overridden)
+    action_space = gym.spaces.Box(-1.0, 1.0, (6,), dtype=np.float32)             # Number of actions per environment (overridden)
+    observation_space = 6        # Number of observations per environment (overridden)
     state_space = observation_space
 
     num_envs = 1                # Number of environments by default (overriden)

@@ -42,7 +42,7 @@ def from_quat_to_euler(t: torch.Tensor, r: torch.Tensor):
     r[neg_idx] *= -1
 
     # Obtain the euler angles from the quaternion
-    r,p,y = euler_xyz_from_quat(quat = r)
+    r,p,y = euler_xyz_from_quat(quat = r, wrap_to_2pi = True)
     e = torch.cat((r.unsqueeze(-1), p.unsqueeze(-1), y.unsqueeze(-1)), dim = -1)
 
     # Concatenates the translation with the euler angles
@@ -83,21 +83,22 @@ def euler_mul(x1: torch.Tensor, x2: torch.Tensor):
     assert x2.shape[-1] == 6
 
     return x1 + x2
-
-
 def euler_normalize(x: torch.Tensor):
     """
-    Normalize the Translation+Euler representation of shape [*, 6] -> No change.
+    Wrap Euler angles to [0, 360) degrees.
 
-    In: 
-        - x: [B, 6]: tensor with a set of translation+euler (x,y,z, roll,pitch,yaw)
+    In:
+        x: [*, 6] tensor [x, y, z, roll, pitch, yaw]
 
     Out:
-        - res: [B, 6]: tensor with the normalisation (it is the same as the input)
+        res: [*, 6] tensor with normalized Euler angles.
     """
     assert x.shape[-1] == 6
 
-    return x
+    res = x.clone()
+    res[..., 3:] = torch.remainder(x[..., 3:], 360.0)
+
+    return res
 
 
 def identity_map(x):

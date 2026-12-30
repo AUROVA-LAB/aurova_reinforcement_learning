@@ -209,6 +209,10 @@ class RLManipulationDirect(DirectRLEnv):
 
         # raise
 
+        self.list_T = torch.empty((0)).to(self.device)
+        self.list_MR = torch.empty((0)).to(self.device)
+        self.list_mr = torch.empty((0)).to(self.device)
+
 
 
 
@@ -807,8 +811,8 @@ class RLManipulationDirect(DirectRLEnv):
         actions = self._preprocess_actions(actions)
         actions += self.identity
 
-        action_pose = self.normalize(actions)
-        action_pose = self.mul_operator(self.pose_group_r, action_pose)
+        # actions = self.normalize(actions)
+        action_pose = self.mul_operator(self.pose_group_r, actions)
         action_pose = self.normalize(action_pose)
         action_pose_lab = self.convert_to_Lab(action_pose)
         
@@ -939,40 +943,65 @@ class RLManipulationDirect(DirectRLEnv):
         target_lie = self.log(self.target_pose_r_group)
         
         # Builds the tensor with all the observations in a single row tensor (N, m)
-        # obs = copy.deepcopy(self.robot_rot_ee_pose_r_lie_rel.round(decimals = 3))
-        # obs = copy.deepcopy(self.robot_rot_ee_pose_r_lie_rel2.round(decimals = 3))
-        obs = copy.deepcopy(torch.cat((self.robot_rot_ee_pose_r_lie, 
-                                       target_lie,
-                                       self.robot_rot_ee_pose_r_lie_rel2), dim = -1).round(decimals=3))
+        # obs = copy.deepcopy(torch.cat((self.robot_rot_ee_pose_r_lie, 
+        #                                target_lie,
+        #                                self.robot_rot_ee_pose_r_lie_rel2), dim = -1).round(decimals=3))
+
+                
+        # # obs = copy.deepcopy(torch.cat((self.robot_rot_ee_pose_r_lie, self.target_pose_r_lie), dim = -1))
+        # obs[:, 14:17] /= 0.43    # TQ norel 0.851 # DQ+ norel # 1.0   # T+so3 norel: 3.2  # MAT norel: 3.127 # DQ norel: 2.42  # T+Q: 0.43 # DQ: 1.0 , T+SO3: 1.57 MATNEW: 1.64 # DQ+: 0.74
+        # obs[:, 17:] /= 1.0      # TQ norel 1.0   # DQ+ norel # 0.364 # T+so3 norel: 0.83 # MAT norel: 1.317 # DQ norel: 1.47  # T+Q: 1.0  # DQ:  1.0, T+SO3: 0.4 MATNEW: 0.43 # DQ+: 0.24
+
+        # obs[:, 7:10] /= 0.7        # TQ norel: 0.7  # MAT norel:3.127  # T+so3: 3.1  # DQ: 1.0
+        # obs[:, 10:14]  /= 1.0      # TQ norel: 1.0  # MAT norel:1.167  # T+so3: 0.7  # DQ: 0.43
+
+        # obs[:, :3] /= 0.851   
+        # obs[:, 3:7]  /= 1.0    
+         
+        
+        # Builds the tensor with all the observations in a single row tensor (N, m)
+        obs = copy.deepcopy(self.robot_rot_ee_pose_r_lie_rel2)
 
                 
         # obs = copy.deepcopy(torch.cat((self.robot_rot_ee_pose_r_lie, self.target_pose_r_lie), dim = -1))
-        obs[:, 14:17] /= 0.43    # TQ norel 0.851 # DQ+ norel # 1.0   # T+so3 norel: 3.2  # MAT norel: 3.127 # DQ norel: 2.42  # T+Q: 0.43 # DQ: 1.0 , T+SO3: 1.57 MATNEW: 1.64 # DQ+: 0.74
-        obs[:, 17:] /= 1.0      # TQ norel 1.0   # DQ+ norel # 0.364 # T+so3 norel: 0.83 # MAT norel: 1.317 # DQ norel: 1.47  # T+Q: 1.0  # DQ:  1.0, T+SO3: 0.4 MATNEW: 0.43 # DQ+: 0.24
-
-        obs[:, 7:10] /= 0.7        # TQ norel: 0.7  # MAT norel:3.127  # T+so3: 3.1  # DQ: 1.0
-        obs[:, 10:14]  /= 1.0      # TQ norel: 1.0  # MAT norel:1.167  # T+so3: 0.7  # DQ: 0.43
-
-        obs[:, :3] /= 0.851   
-        obs[:, 3:7]  /= 1.0     
-        
+        obs[:, :3] /= 1.14     # TQ norel 0.851 # DQ+ norel # 1.0   # T+so3 norel: 3.2  # MAT norel: 3.127 # DQ norel: 2.42  # T+Q: 0.43 # DQ: 1.0 , T+SO3: 1.57 MATNEW: 1.64 # DQ+: 0.74  # EULER: 1.14
+        obs[:, 3:] /= 6.29     # TQ norel 1.0   # DQ+ norel # 0.364 # T+so3 norel: 0.83 # MAT norel: 1.317 # DQ norel: 1.47  # T+Q: 1.0  # DQ:  1.0, T+SO3: 0.4 MATNEW: 0.43 # DQ+: 0.24   # EULER: 6.29
 
         # obs = obs.view(-1, 3, 3)
         # obs[:, :, -1] /= 0.768
         # obs = obs.view(-1, 9)
 
 
-        # self.max_obs_rot = max(self.max_obs_rot, obs[:, :4].max().item())
-        # self.max_obs_pos = max(self.max_obs_pos, obs[:, 4:].max().item())
+        # self.max_obs_rot = max(self.max_obs_rot, obs[:, :3].max().item())
+        # self.max_obs_pos = max(self.max_obs_pos, obs[:, 3:].max().item())
 
-        # self.min_obs_rot = min(self.min_obs_rot, obs[:, :4].min().item())
-        # self.min_obs_pos = min(self.min_obs_pos, obs[:, 4:].min().item())
+        # self.min_obs_rot = min(self.min_obs_rot, obs[:, :3].min().item())
+        # self.min_obs_pos = min(self.min_obs_pos, obs[:, 3:].min().item())
 
         # print("MAX ROT: ", self.max_obs_rot)
         # print("MAX POS: ", self.max_obs_pos)
         # print("MIN ROT: ", self.min_obs_rot)
         # print("MIN POS: ", self.min_obs_pos)
         # print("-----------")
+
+        # if self.prev_pose != None:
+        #     mean_T = torch.mean(torch.norm(self.prev_pose[:, :3] - self.robot_rot_ee_pose_r_lie[:, :3], dim=-1)).unsqueeze(0)
+        #     max_R = torch.mean(self.prev_pose[:, 3:] - self.robot_rot_ee_pose_r_lie[:, 3:]).unsqueeze(0)
+        #     min_R = torch.min(self.prev_pose[:, 3:] - self.robot_rot_ee_pose_r_lie[:, 3:]).unsqueeze(0)
+
+        #     self.list_T = torch.cat((self.list_T, mean_T), dim = -1)
+        #     self.list_MR = torch.cat((self.list_MR, max_R), dim = -1)
+        #     self.list_mr = torch.cat((self.list_mr, min_R), dim = -1)
+
+        #     print("T: ", torch.mean(self.list_T))
+        #     print("MR: ", torch.mean(self.list_MR))
+        #     # print("mr: ", torch.mean(self.list_mr))
+            
+        # print("-----")
+        
+        # self.prev_pose = self.robot_rot_ee_pose_r_lie
+
+
         
 
         # Builds the dictionary
@@ -1249,3 +1278,5 @@ class RLManipulationDirect(DirectRLEnv):
         self.saved_actions = []
         self.is_tgt_reached = False
         self.step_at_reached = 0 
+        self.prev_pose = None
+        
