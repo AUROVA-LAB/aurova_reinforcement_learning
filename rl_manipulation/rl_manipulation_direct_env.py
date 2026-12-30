@@ -947,14 +947,14 @@ class RLManipulationDirect(DirectRLEnv):
 
                 
         # obs = copy.deepcopy(torch.cat((self.robot_rot_ee_pose_r_lie, self.target_pose_r_lie), dim = -1))
-        obs[:, 16:20] /= 1.0    # TQ norel 0.851 # DQ+ norel # 1.0   # T+so3 norel: 3.2  # MAT norel: 3.127 # DQ norel: 2.42  # T+Q: 0.43 # DQ: 1.0 , T+SO3: 1.57 MATNEW: 1.64 # DQ+: 0.74
-        obs[:, 20:] /= 1.0      # TQ norel 1.0   # DQ+ norel # 0.364 # T+so3 norel: 0.83 # MAT norel: 1.317 # DQ norel: 1.47  # T+Q: 1.0  # DQ:  1.0, T+SO3: 0.4 MATNEW: 0.43 # DQ+: 0.24
+        obs[:, 14:17] /= 0.43    # TQ norel 0.851 # DQ+ norel # 1.0   # T+so3 norel: 3.2  # MAT norel: 3.127 # DQ norel: 2.42  # T+Q: 0.43 # DQ: 1.0 , T+SO3: 1.57 MATNEW: 1.64 # DQ+: 0.74
+        obs[:, 17:] /= 1.0      # TQ norel 1.0   # DQ+ norel # 0.364 # T+so3 norel: 0.83 # MAT norel: 1.317 # DQ norel: 1.47  # T+Q: 1.0  # DQ:  1.0, T+SO3: 0.4 MATNEW: 0.43 # DQ+: 0.24
 
-        obs[:, 8:12] /= 1.0        # TQ norel: 0.7  # MAT norel:3.127  # T+so3: 3.1  # DQ: 1.0
-        obs[:, 12:16]  /= 0.43    # TQ norel: 1.0  # MAT norel:1.167  # T+so3: 0.7  # DQ: 0.43
+        obs[:, 7:10] /= 0.7        # TQ norel: 0.7  # MAT norel:3.127  # T+so3: 3.1  # DQ: 1.0
+        obs[:, 10:14]  /= 1.0      # TQ norel: 1.0  # MAT norel:1.167  # T+so3: 0.7  # DQ: 0.43
 
-        obs[:, :4] /= 1.0        
-        obs[:, 4:8]  /= 0.364     
+        obs[:, :3] /= 0.851   
+        obs[:, 3:7]  /= 1.0     
         
 
         # obs = obs.view(-1, 3, 3)
