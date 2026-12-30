@@ -912,7 +912,7 @@ class RLManipulationDirect(DirectRLEnv):
         # Transform to the Lie algebra
         self.robot_rot_ee_pose_r_lie = self.log(self.pose_group_r)
         diff = self.diff_operator_dist(target_group_se3, pose_group_se3)
-        self.robot_rot_ee_pose_r_lie_rel = self.log_dist(diff, so3 = True)
+        self.robot_rot_ee_pose_r_lie_rel = self.log_dist(diff, so3 = False)
 
 
         diff = self.diff_operator(self.target_pose_r_group, self.pose_group_r)
@@ -960,12 +960,12 @@ class RLManipulationDirect(DirectRLEnv):
          
         
         # Builds the tensor with all the observations in a single row tensor (N, m)
-        obs = copy.deepcopy(self.robot_rot_ee_pose_r_lie_rel2)
+        obs = copy.deepcopy(self.robot_rot_ee_pose_r_lie_rel)
 
                 
         # obs = copy.deepcopy(torch.cat((self.robot_rot_ee_pose_r_lie, self.target_pose_r_lie), dim = -1))
-        obs[:, :3] /= 1.14     # TQ norel 0.851 # DQ+ norel # 1.0   # T+so3 norel: 3.2  # MAT norel: 3.127 # DQ norel: 2.42  # T+Q: 0.43 # DQ: 1.0 , T+SO3: 1.57 MATNEW: 1.64 # DQ+: 0.74  # EULER: 1.14
-        obs[:, 3:] /= 6.29     # TQ norel 1.0   # DQ+ norel # 0.364 # T+so3 norel: 0.83 # MAT norel: 1.317 # DQ norel: 1.47  # T+Q: 1.0  # DQ:  1.0, T+SO3: 0.4 MATNEW: 0.43 # DQ+: 0.24   # EULER: 6.29
+        obs[:, :3] /= 1.64     # TQ norel 0.851 # DQ+ norel # 1.0   # T+so3 norel: 3.2  # MAT norel: 3.127 # DQ norel: 2.42  # T+Q: 0.43 # DQ: 1.0 , T+SO3: 1.57 MATNEW: 1.64 # DQ+: 0.74  # EULER: 1.14
+        obs[:, 3:] /= 0.43     # TQ norel 1.0   # DQ+ norel # 0.364 # T+so3 norel: 0.83 # MAT norel: 1.317 # DQ norel: 1.47  # T+Q: 1.0  # DQ:  1.0, T+SO3: 0.4 MATNEW: 0.43 # DQ+: 0.24   # EULER: 6.29
 
         # obs = obs.view(-1, 3, 3)
         # obs[:, :, -1] /= 0.768
